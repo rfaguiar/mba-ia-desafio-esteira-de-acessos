@@ -1,18 +1,24 @@
 """Composição da esteira: Runner ADK com sessões persistidas e a API FastAPI."""
 
+import io
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI
 from google.adk import Runner, Workflow
 from google.adk.sessions import DatabaseSessionService
 
 from esteira.api.erros import registrar_handlers
 from esteira.api.rotas import router
-from esteira.config import Config
-from esteira.persistencia import RepositorioPedidos, preparar_banco
+from esteira.config import Config, ConfigInvalida, carregar_config
+from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
 from esteira.workflow.executor import ServicoPedidos
 from esteira.workflow.grafo import criar_app_adk
+
+HOST = "127.0.0.1"
+PORTA = 8000
 
 
 def url_sessoes(config: Config) -> str:
@@ -47,3 +53,17 @@ def criar_api(config: Config, workflow: Workflow | None = None) -> FastAPI:
     registrar_handlers(app)
     app.include_router(router)
     return app
+
+
+def main() -> None:
+    """Entry point `uv run esteira-api`: valida config e banco antes de subir o uvicorn."""
+    try:
+        config = carregar_config()
+        preparar_banco(config.caminho_banco)
+    except (ConfigInvalida, BancoIndisponivel) as erro:
+        # No Windows o stderr redirecionado usaria cp1252; a mensagem sai em UTF-8.
+        if isinstance(sys.stderr, io.TextIOWrapper):
+            sys.stderr.reconfigure(encoding="utf-8")
+        print(erro, file=sys.stderr)
+        raise SystemExit(1) from None
+    uvicorn.run(criar_api(config), host=HOST, port=PORTA)
