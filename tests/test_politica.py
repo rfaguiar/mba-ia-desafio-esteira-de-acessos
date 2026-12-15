@@ -13,6 +13,7 @@ from esteira.politica import (
     PoliticaInvalida,
     calcular_acessos,
     carregar_politica,
+    uniao_desligamento,
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "politica"
@@ -183,3 +184,22 @@ def test_as_dict():
         "sistema": "nuvem",
         "recurso": "deploy-homolog",
     }
+
+
+def test_uniao_desligamento(politica):
+    uniao = uniao_desligamento(politica)
+
+    assert uniao.times_github == ("pagamentos", "risco", "plataforma", "infraestrutura", "dados")
+    assert uniao.canais == ("geral", "avisos", "pagamentos", "risco", "plataforma", "dados")
+
+
+def test_uniao_inclui_niveis_e_sensiveis(tmp_path):
+    arquivo = _politica_com(
+        tmp_path,
+        por_nivel={"pleno": {"canais": ["plantao"]}},
+        sensiveis={"times_github": ["segredos"], "canais": ["geral"]},
+    )
+    uniao = uniao_desligamento(carregar_politica(arquivo))
+
+    assert uniao.times_github == ("alfa", "segredos")
+    assert uniao.canais == ("geral", "plantao")

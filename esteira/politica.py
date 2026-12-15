@@ -54,6 +54,12 @@ class AcessosCalculados:
 
 
 @dataclass(frozen=True)
+class UniaoDesligamento:
+    times_github: tuple[str, ...]
+    canais: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Bloco:
     """Um bloco da política: e-mail sim/não e os recursos de cada categoria."""
 
@@ -95,6 +101,22 @@ def calcular_acessos(politica: Politica, time: str, nivel: str, email: str) -> A
             destino.append(Acesso(SISTEMA_POR_CATEGORIA[categoria], recurso))
 
     return AcessosCalculados(nao_sensiveis=tuple(nao_sensiveis), sensiveis=tuple(sensiveis))
+
+
+def uniao_desligamento(politica: Politica) -> UniaoDesligamento:
+    """Times do GitHub e canais citados em qualquer bloco, sem repetir.
+
+    O desligamento revoga tudo isso, porque a pessoa pode ter recebido qualquer
+    item da política ao longo do tempo.
+    """
+    blocos = (politica.todos, *politica.por_time.values(), *politica.por_nivel.values())
+
+    def unir(categoria: str) -> tuple[str, ...]:
+        recursos = [recurso for bloco in blocos for recurso in bloco.recursos.get(categoria, ())]
+        recursos += sorted(politica.sensiveis.get(categoria, ()))
+        return tuple(dict.fromkeys(recursos))
+
+    return UniaoDesligamento(times_github=unir("times_github"), canais=unir("canais"))
 
 
 def carregar_politica(caminho: Path = CAMINHO_POLITICA) -> Politica:
