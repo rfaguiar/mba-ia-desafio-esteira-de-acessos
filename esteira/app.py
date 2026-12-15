@@ -1,0 +1,69 @@
+"""Composição da esteira: Runner ADK com sessões persistidas e a API FastAPI."""
+
+import io
+import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI
+from google.adk import Runner, Workflow
+from google.adk.sessions import DatabaseSessionService
+
+from esteira.api.erros import registrar_handlers
+from esteira.api.rotas import router
+from esteira.config import Config, ConfigInvalida, carregar_config
+from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
+from esteira.workflow.executor import ServicoPedidos
+from esteira.workflow.grafo import criar_app_adk
+
+HOST = "127.0.0.1"
+PORTA = 8000
+
+
+def url_sessoes(config: Config) -> str:
+    """URL do SQLAlchemy para o mesmo arquivo SQLite dos pedidos e da trilha."""
+    return f"sqlite+aiosqlite:///{config.caminho_banco.resolve().as_posix()}"
+
+
+def criar_runner(config: Config, workflow: Workflow | None = None) -> Runner:
+    """Runner do `App` retomável com sessões ADK persistidas no banco da esteira."""
+    return Runner(
+        app=criar_app_adk(workflow),
+        session_service=DatabaseSessionService(db_url=url_sessoes(config)),
+    )
+
+
+def criar_api(config: Config, workflow: Workflow | None = None) -> FastAPI:
+    """API com ciclo de vida que prepara o banco e monta o serviço de pedidos."""
+
+    @asynccontextmanager
+    async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+        preparar_banco(config.caminho_banco)
+        runner = criar_runner(config, workflow)
+        app.state.servico = ServicoPedidos(
+            runner, RepositorioPedidos(config.caminho_banco), config.caminho_banco
+        )
+        try:
+            yield
+        finally:
+            await runner.close()
+
+    app = FastAPI(title="Esteira de acessos da Nimbus", lifespan=ciclo_de_vida)
+    registrar_handlers(app)
+    app.include_router(router)
+    return app
+
+
+def main() -> None:
+    """Entry point `uv run esteira-api`: valida config e banco antes de subir o uvicorn."""
+    try:
+        config = carregar_config()
+        preparar_banco(config.caminho_banco)
+    except (ConfigInvalida, BancoIndisponivel) as erro:
+        # No Windows o stderr redirecionado usaria cp1252; a mensagem sai em UTF-8.
+        if isinstance(sys.stderr, io.TextIOWrapper):
+            sys.stderr.reconfigure(encoding="utf-8")
+        print(erro, file=sys.stderr)
+        raise SystemExit(1) from None
+    uvicorn.run(criar_api(config), host=HOST, port=PORTA)

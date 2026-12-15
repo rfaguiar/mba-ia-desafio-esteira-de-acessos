@@ -8,13 +8,13 @@
       "priority": 1,
       "wave": 1,
       "dependencies": [],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-15T22:03:44Z",
-      "completed_at": null
+      "report_path": "docs/F01-fundacao-da-api-e-do-runtime-adk/eval-report-2026-12-15T22-32-17Z.md",
+      "started_at": "2026-12-15T22:22:35Z",
+      "updated_at": "2026-12-15T22:35:49Z",
+      "completed_at": "2026-12-15T22:35:49Z"
     },
     "F02": {
       "name": "Política de acessos e regra de e-mail",
