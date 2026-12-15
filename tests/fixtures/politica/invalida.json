@@ -1,0 +1,10 @@
+{
+  "todos": {
+    "email": true,
+    "canais": ["geral"]
+  },
+  "por_time": {
+    "alfa": {"times_github": ["alfa"]}
+  },
+  "sensiveis": {}
+}

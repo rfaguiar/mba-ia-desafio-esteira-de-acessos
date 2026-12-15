@@ -1,0 +1,18 @@
+{
+  "todos": {
+    "email": true,
+    "canais": ["geral", "avisos"],
+    "papeis_nuvem": ["leitura-basica"]
+  },
+  "por_time": {
+    "alfa": {
+      "times_github": ["alfa"],
+      "canais": ["geral", "alfa"],
+      "papeis_nuvem": ["leitura-basica", "alfa-leitura"]
+    }
+  },
+  "por_nivel": {
+    "pleno": {"papeis_nuvem": ["alfa-leitura", "deploy-homolog"]}
+  },
+  "sensiveis": {}
+}
