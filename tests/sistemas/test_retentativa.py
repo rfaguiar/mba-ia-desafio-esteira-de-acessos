@@ -16,11 +16,6 @@ from esteira.sistemas.retentativa import (
 RECURSO = "carla.mendes@nimbus.dev"
 
 
-@pytest.fixture
-def politica(dormir_falso):
-    return PoliticaRetentativa(dormir=dormir_falso)
-
-
 def _passo(http, *, consultar_antes=False):
     """Passo genérico: escrita em POST /x (201) e consulta em GET /x (lista `itens`)."""
     return Passo(

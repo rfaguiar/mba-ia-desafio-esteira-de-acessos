@@ -211,3 +211,25 @@ async def consultar_com_retentativa(
         if falhas < politica.max_tentativas:
             await politica.dormir(politica.espera(falhas))
     raise ConsultaFalhou(f"limite de tentativas esgotado em {sistema}/{recurso}")
+
+
+class ClienteBase:
+    """Base dos clientes: guarda o `httpx.AsyncClient` e a política comum."""
+
+    sistema: Sistema
+
+    def __init__(self, http: httpx.AsyncClient, politica: PoliticaRetentativa) -> None:
+        self.http = http
+        self.politica = politica
+
+    async def _executar(self, recurso: str, passo: Passo, ao_tentar: AoTentar | None) -> Desfecho:
+        return await executar_com_retentativa(
+            self.sistema, recurso, passo, self.politica, ao_tentar
+        )
+
+    async def _consultar(
+        self, operacao: str, recurso: str, requisitar: Requisitar, ao_tentar: AoTentar | None
+    ) -> httpx.Response:
+        return await consultar_com_retentativa(
+            self.sistema, operacao, recurso, requisitar, self.politica, ao_tentar
+        )

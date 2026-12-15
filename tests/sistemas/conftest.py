@@ -7,6 +7,8 @@ from typing import Any
 import httpx
 import pytest
 
+from esteira.sistemas.retentativa import PoliticaRetentativa
+
 URL_BASE = "http://sistemas.teste"
 
 # Item de resposta programada: status, (status, corpo JSON), exceção do httpx
@@ -91,3 +93,8 @@ async def http(falso):
         base_url=URL_BASE, transport=httpx.MockTransport(falso)
     ) as cliente:
         yield cliente
+
+
+@pytest.fixture
+def politica(dormir_falso) -> PoliticaRetentativa:
+    return PoliticaRetentativa(dormir=dormir_falso)
