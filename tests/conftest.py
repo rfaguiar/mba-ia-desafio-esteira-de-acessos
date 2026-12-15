@@ -2,6 +2,8 @@
 
 import pytest
 
+from esteira.config import Config
+
 VARIAVEIS = (
     "GOOGLE_API_KEY",
     "MODELO_AGENTE",
@@ -19,3 +21,15 @@ def ambiente_limpo(monkeypatch, tmp_path):
         monkeypatch.delenv(nome, raising=False)
     monkeypatch.setenv("ESTEIRA_ENV_FILE", str(tmp_path / "nao-existe.env"))
     return monkeypatch
+
+
+@pytest.fixture
+def config_teste(tmp_path):
+    """Configuração falsa com o banco em `tmp_path`; nada chama o Gemini na F01."""
+    return Config(
+        google_api_key="chave-falsa-de-teste",
+        modelo_agente="modelo-falso",
+        nimbus_sistemas_url="http://localhost:8100",
+        nimbus_diretorio_url="http://localhost:8765/mcp",
+        caminho_banco=tmp_path / "var" / "esteira.db",
+    )
