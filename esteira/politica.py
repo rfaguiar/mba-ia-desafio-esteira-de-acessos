@@ -27,6 +27,32 @@ class PoliticaInvalida(Exception):
     """O arquivo da política está ausente, malformado ou fora do formato."""
 
 
+class ForaDaPolitica(Exception):
+    """O time ou o nível pedido não tem bloco na política."""
+
+    def __init__(self, categoria: str, valor: str) -> None:
+        super().__init__(f"{categoria} '{valor}' não existe na política")
+        self.categoria = categoria
+        self.valor = valor
+
+
+@dataclass(frozen=True)
+class Acesso:
+    """Um acesso num dos quatro sistemas; no e-mail, o recurso é o endereço."""
+
+    sistema: str
+    recurso: str
+
+    def as_dict(self) -> dict[str, str]:
+        return {"sistema": self.sistema, "recurso": self.recurso}
+
+
+@dataclass(frozen=True)
+class AcessosCalculados:
+    nao_sensiveis: tuple[Acesso, ...]
+    sensiveis: tuple[Acesso, ...]
+
+
 @dataclass(frozen=True)
 class Bloco:
     """Um bloco da política: e-mail sim/não e os recursos de cada categoria."""
@@ -41,6 +67,34 @@ class Politica:
     por_time: Mapping[str, Bloco]
     por_nivel: Mapping[str, Bloco]
     sensiveis: Mapping[str, frozenset[str]]
+
+
+def calcular_acessos(politica: Politica, time: str, nivel: str, email: str) -> AcessosCalculados:
+    """Admissão: `todos` + `por_time[time]` + `por_nivel[nivel]`, sem repetir.
+
+    A ordem é fixa por sistema (email, github, chat, nuvem) e, dentro dele, a
+    da primeira aparição. Itens em `sensiveis` da mesma categoria vão à parte.
+    """
+    if time not in politica.por_time:
+        raise ForaDaPolitica("time", time)
+    if nivel not in politica.por_nivel:
+        raise ForaDaPolitica("nivel", nivel)
+    blocos = (politica.todos, politica.por_time[time], politica.por_nivel[nivel])
+
+    nao_sensiveis: list[Acesso] = []
+    sensiveis: list[Acesso] = []
+    if any(bloco.email for bloco in blocos):
+        nao_sensiveis.append(Acesso(SISTEMA_POR_CATEGORIA["email"], email))
+    for categoria in CATEGORIAS_LISTA:
+        recursos = dict.fromkeys(
+            recurso for bloco in blocos for recurso in bloco.recursos.get(categoria, ())
+        )
+        sensiveis_da_categoria = politica.sensiveis.get(categoria, frozenset())
+        for recurso in recursos:
+            destino = sensiveis if recurso in sensiveis_da_categoria else nao_sensiveis
+            destino.append(Acesso(SISTEMA_POR_CATEGORIA[categoria], recurso))
+
+    return AcessosCalculados(nao_sensiveis=tuple(nao_sensiveis), sensiveis=tuple(sensiveis))
 
 
 def carregar_politica(caminho: Path = CAMINHO_POLITICA) -> Politica:

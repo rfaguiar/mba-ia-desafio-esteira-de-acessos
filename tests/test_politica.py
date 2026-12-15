@@ -7,8 +7,11 @@ import pytest
 
 from esteira.politica import (
     CAMINHO_POLITICA,
+    Acesso,
+    ForaDaPolitica,
     Politica,
     PoliticaInvalida,
+    calcular_acessos,
     carregar_politica,
 )
 
@@ -78,3 +81,105 @@ def test_categoria_desconhecida_e_invalida(tmp_path):
 def test_estrutura_invalida(tmp_path, alteracao):
     with pytest.raises(PoliticaInvalida):
         carregar_politica(_politica_com(tmp_path, **alteracao))
+
+
+def _pares(acessos) -> list[tuple[str, str]]:
+    return [(acesso.sistema, acesso.recurso) for acesso in acessos]
+
+
+def _recursos(acessos, sistema: str) -> list[str]:
+    return [acesso.recurso for acesso in acessos if acesso.sistema == sistema]
+
+
+def test_risco_pleno(politica):
+    resultado = calcular_acessos(politica, "risco", "pleno", "carla.mendes@nimbus.dev")
+
+    assert _pares(resultado.nao_sensiveis) == [
+        ("email", "carla.mendes@nimbus.dev"),
+        ("github", "risco"),
+        ("chat", "geral"),
+        ("chat", "avisos"),
+        ("chat", "risco"),
+        ("nuvem", "leitura-basica"),
+        ("nuvem", "risco-leitura"),
+        ("nuvem", "deploy-homolog"),
+    ]
+    assert resultado.sensiveis == ()
+
+
+def test_plataforma_senior_separa_sensiveis(politica):
+    resultado = calcular_acessos(politica, "plataforma", "senior", "beatriz.nunes@nimbus.dev")
+    nao_sensiveis = _pares(resultado.nao_sensiveis)
+
+    assert _pares(resultado.sensiveis) == [
+        ("github", "infraestrutura"),
+        ("nuvem", "deploy-producao"),
+    ]
+    assert ("nuvem", "deploy-homolog") in nao_sensiveis
+    assert ("nuvem", "infra-leitura") in nao_sensiveis
+    assert ("github", "plataforma") in nao_sensiveis
+    assert ("github", "infraestrutura") not in nao_sensiveis
+    assert ("nuvem", "deploy-producao") not in nao_sensiveis
+    assert _recursos(resultado.nao_sensiveis, "chat") == ["geral", "avisos", "plataforma"]
+
+
+def test_pagamentos_junior_bloco_de_nivel_vazio(politica):
+    resultado = calcular_acessos(politica, "pagamentos", "junior", "renata.duarte@nimbus.dev")
+
+    assert _recursos(resultado.nao_sensiveis, "nuvem") == ["leitura-basica", "pagamentos-leitura"]
+    assert resultado.sensiveis == ()
+    assert Acesso("email", "renata.duarte@nimbus.dev") in resultado.nao_sensiveis
+
+
+def test_email_e_o_primeiro_item(politica):
+    resultado = calcular_acessos(politica, "dados", "pleno", "ana.cortes@nimbus.dev")
+    assert resultado.nao_sensiveis[0] == Acesso("email", "ana.cortes@nimbus.dev")
+
+
+def test_sem_repeticao_em_todos_os_perfis(politica):
+    for time in politica.por_time:
+        for nivel in politica.por_nivel:
+            resultado = calcular_acessos(politica, time, nivel, "x.y@nimbus.dev")
+            todos = resultado.nao_sensiveis + resultado.sensiveis
+            assert len(todos) == len(set(todos)), (time, nivel)
+
+
+def test_remove_repeticao_entre_blocos():
+    politica = carregar_politica(FIXTURES / "com-repeticao.json")
+    resultado = calcular_acessos(politica, "alfa", "pleno", "ana.cortes@nimbus.dev")
+
+    assert _recursos(resultado.nao_sensiveis, "chat") == ["geral", "avisos", "alfa"]
+    assert _recursos(resultado.nao_sensiveis, "nuvem") == [
+        "leitura-basica",
+        "alfa-leitura",
+        "deploy-homolog",
+    ]
+    assert _recursos(resultado.nao_sensiveis, "github") == ["alfa"]
+
+
+def test_time_fora_da_politica(politica):
+    with pytest.raises(ForaDaPolitica) as erro:
+        calcular_acessos(politica, "juridico", "pleno", "rodrigo.salles@nimbus.dev")
+    assert erro.value.categoria == "time"
+    assert erro.value.valor == "juridico"
+    assert "juridico" in str(erro.value)
+
+
+def test_nivel_fora_da_politica(politica):
+    with pytest.raises(ForaDaPolitica) as erro:
+        calcular_acessos(politica, "risco", "estagiario", "carla.mendes@nimbus.dev")
+    assert erro.value.categoria == "nivel"
+    assert erro.value.valor == "estagiario"
+
+
+def test_sem_email_na_politica_nao_gera_item(tmp_path):
+    arquivo = _politica_com(tmp_path, todos={"canais": ["geral"]})
+    resultado = calcular_acessos(carregar_politica(arquivo), "alfa", "pleno", "a.b@nimbus.dev")
+    assert _pares(resultado.nao_sensiveis) == [("github", "alfa"), ("chat", "geral")]
+
+
+def test_as_dict():
+    assert Acesso("nuvem", "deploy-homolog").as_dict() == {
+        "sistema": "nuvem",
+        "recurso": "deploy-homolog",
+    }
