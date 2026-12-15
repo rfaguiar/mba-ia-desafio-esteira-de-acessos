@@ -23,13 +23,13 @@
       "dependencies": [
         "F01"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F02-politica-de-acessos-e-regra-de-e-mail/eval-report-2026-12-15T23-03-43Z.md",
       "started_at": "2026-12-15T22:58:10Z",
-      "updated_at": "2026-12-15T23:02:38Z",
-      "completed_at": null
+      "updated_at": "2026-12-15T23:06:03Z",
+      "completed_at": "2026-12-15T23:06:03Z"
     },
     "F03": {
       "name": "Clientes idempotentes dos quatro sistemas",
