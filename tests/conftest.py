@@ -1,7 +1,9 @@
 """Fixtures compartilhadas dos testes da solução."""
 
 import pytest
+from fastapi.testclient import TestClient
 
+from esteira.app import criar_api
 from esteira.config import Config
 
 VARIAVEIS = (
@@ -33,3 +35,10 @@ def config_teste(tmp_path):
         nimbus_diretorio_url="http://localhost:8765/mcp",
         caminho_banco=tmp_path / "var" / "esteira.db",
     )
+
+
+@pytest.fixture
+def cliente(config_teste):
+    """API completa (lifespan incluído) sobre o banco de `config_teste`."""
+    with TestClient(criar_api(config_teste)) as cliente:
+        yield cliente

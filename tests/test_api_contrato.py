@@ -1,9 +1,13 @@
+import sqlite3
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from google.adk import Workflow
 
 from esteira.api.erros import registrar_handlers
 from esteira.api.schemas import RespostaPedido
+from esteira.app import criar_api
 from esteira.persistencia import RegistroPedido
 from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente
 
@@ -70,3 +74,140 @@ def test_handlers_devolvem_json_com_detail(erro, status, detalhe):
     assert resposta.status_code == status
     assert resposta.headers["content-type"].startswith("application/json")
     assert resposta.json() == {"detail": detalhe}
+
+
+# --- rotas ---
+
+TEXTO = "Admissão da Carla Mendes, engenheira de software plena no time de Risco, início em 10/03."
+
+
+def _contar_pedidos(caminho):
+    conexao = sqlite3.connect(caminho)
+    try:
+        return conexao.execute("SELECT COUNT(*) FROM pedidos").fetchone()[0]
+    finally:
+        conexao.close()
+
+
+def test_post_pedidos_201_cinco_campos(cliente):
+    resposta = cliente.post("/pedidos", json={"texto": TEXTO})
+
+    assert resposta.status_code == 201
+    assert resposta.headers["content-type"].startswith("application/json")
+    corpo = resposta.json()
+    assert set(corpo) == CINCO_CAMPOS
+    assert corpo["situacao"] == "falhou"
+    assert corpo["pendencia"] is None
+    assert set(corpo["pedido"]) == {"tipo", "pessoa", "time", "cargo", "nivel"}
+    assert corpo["acessos"] == {"criados": [], "revogados": []}
+
+
+def test_post_sem_texto_422_nao_cria(cliente, config_teste):
+    antes = _contar_pedidos(config_teste.caminho_banco)
+
+    resposta = cliente.post("/pedidos", json={})
+
+    assert resposta.status_code == 422
+    assert any(erro["loc"][-1] == "texto" for erro in resposta.json()["detail"])
+    assert _contar_pedidos(config_teste.caminho_banco) == antes
+
+
+def test_post_json_malformado_422(cliente, config_teste):
+    antes = _contar_pedidos(config_teste.caminho_banco)
+
+    resposta = cliente.post(
+        "/pedidos", content='{"texto":', headers={"Content-Type": "application/json"}
+    )
+
+    assert resposta.status_code == 422
+    assert "detail" in resposta.json()
+    assert _contar_pedidos(config_teste.caminho_banco) == antes
+
+
+def test_post_texto_com_tipo_errado_422(cliente):
+    resposta = cliente.post("/pedidos", json={"texto": 123})
+
+    assert resposta.status_code == 422
+    assert any(erro["loc"][-1] == "texto" for erro in resposta.json()["detail"])
+
+
+@pytest.mark.parametrize(
+    ("metodo", "caminho", "corpo"),
+    [
+        ("get", "/pedidos/inexistente", None),
+        ("get", "/pedidos/inexistente/trilha", None),
+        (
+            "post",
+            "/pedidos/inexistente/respostas",
+            {"pendencia_id": "qualquer", "resposta": {"texto": "É do time de Dados"}},
+        ),
+    ],
+)
+def test_rotas_com_id_inexistente_404(cliente, metodo, caminho, corpo):
+    resposta = cliente.request(metodo.upper(), caminho, json=corpo)
+
+    assert resposta.status_code == 404
+    assert resposta.headers["content-type"].startswith("application/json")
+    assert resposta.json() == {"detail": "pedido não encontrado"}
+
+
+def test_get_pedido_devolve_mesmo_objeto(cliente):
+    criado = cliente.post("/pedidos", json={"texto": TEXTO}).json()
+
+    resposta = cliente.get(f"/pedidos/{criado['pedido_id']}")
+
+    assert resposta.status_code == 200
+    assert resposta.json() == criado
+
+
+def test_trilha_lista_etapas(cliente):
+    criado = cliente.post("/pedidos", json={"texto": TEXTO}).json()
+
+    resposta = cliente.get(f"/pedidos/{criado['pedido_id']}/trilha")
+
+    assert resposta.status_code == 200
+    trilha = resposta.json()
+    assert trilha
+    assert all(set(item) == {"horario", "etapa", "detalhe"} for item in trilha)
+    assert trilha[0]["etapa"] == "pedido_recebido"
+    assert [item["horario"] for item in trilha] == sorted(item["horario"] for item in trilha)
+    assert trilha[-1]["etapa"] == "pedido_falhou"
+    assert trilha[-1]["detalhe"]["motivo"]
+
+
+def test_responder_sem_pendencia_409(cliente):
+    criado = cliente.post("/pedidos", json={"texto": TEXTO}).json()
+    url = f"/pedidos/{criado['pedido_id']}"
+
+    resposta = cliente.post(
+        f"{url}/respostas", json={"pendencia_id": "nao-existe", "resposta": {"aprovado": True}}
+    )
+
+    assert resposta.status_code == 409
+    assert resposta.json() == {"detail": "não existe pendência com esse id nesse pedido"}
+    assert cliente.get(url).json() == criado
+
+
+def test_responder_sem_pendencia_id_422(cliente):
+    criado = cliente.post("/pedidos", json={"texto": TEXTO}).json()
+
+    resposta = cliente.post(
+        f"/pedidos/{criado['pedido_id']}/respostas", json={"resposta": {"texto": "x"}}
+    )
+
+    assert resposta.status_code == 422
+    assert any(erro["loc"][-1] == "pendencia_id" for erro in resposta.json()["detail"])
+
+
+def _no_quebra(node_input):
+    raise RuntimeError("falha simulada")
+
+
+def test_erro_na_execucao_vira_falhou_201(config_teste):
+    workflow = Workflow(name="esteira", edges=[("START", _no_quebra)])
+
+    with TestClient(criar_api(config_teste, workflow)) as cliente:
+        resposta = cliente.post("/pedidos", json={"texto": TEXTO})
+
+    assert resposta.status_code == 201
+    assert resposta.json()["situacao"] == "falhou"
