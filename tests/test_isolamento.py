@@ -27,3 +27,15 @@ def test_esteira_nao_importa_nimbus():
     ]
 
     assert violacoes == []
+
+
+def test_esteira_nao_cita_diretorio_json():
+    """O diretório só é consultado pelo MCP; o arquivo nunca é lido direto."""
+    proibido = "diretorio" + ".json"
+    violacoes = [
+        str(arquivo.relative_to(PACOTE.parent))
+        for arquivo in sorted(PACOTE.rglob("*.py"))
+        if proibido in arquivo.read_text("utf-8")
+    ]
+
+    assert violacoes == []

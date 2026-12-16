@@ -41,6 +41,13 @@ jobs:
             exit 1
           fi
 
+      - name: Sem leitura do diretório
+        run: |
+          if git grep -n "diretorio.json" -- esteira; then
+            echo "O diretório só pode ser consultado pelo MCP." >&2
+            exit 1
+          fi
+
       - name: Pastas protegidas intocadas
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
