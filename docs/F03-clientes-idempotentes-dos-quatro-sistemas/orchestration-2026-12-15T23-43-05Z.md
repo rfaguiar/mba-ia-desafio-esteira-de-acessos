@@ -7,7 +7,7 @@
 **Branch:** `feature/F03-clientes-idempotentes-dos-quatro-sistemas`
 **Started at:** `2026-12-15T23:43:05Z`
 **Retry budget:** `3`
-**Status:** `running`
+**Status:** `success`
 
 **Overrides applied (orchestrator-level):**
 - `max 3 retries` — retry budget = 3
@@ -27,6 +27,7 @@
 |---|---|---|---|---|
 | 0 | implement-feature | `success` | phases `8/8` committed (8 commits) | — |
 | 0 | evaluator | `clean` | `P=17 F=0 B=0 M=0 S=0` (of `17`) · ACs `✓7 ✗0 ⊘0` | `eval-report-2026-12-15T23-57-47Z.md` |
+| 1 | evaluator (pós-merge) | `clean` | `P=17 F=0 B=0 M=0 S=0` (of `17`) · ACs `✓7 ✗0 ⊘0` · merge de `origin/main` (F02) | `eval-report-2026-12-16T00-02-53Z.md` |
 
 ---
 
@@ -51,3 +52,48 @@
 - Blocked item IDs: `none`
 - Manual item IDs: `none`
 - Abort reason (if any): `none`
+
+### Pós-merge — evaluator (passo 7.4)
+
+**evaluator**
+
+- Status: `clean`
+- Eval-report: `docs/F03-clientes-idempotentes-dos-quatro-sistemas/eval-report-2026-12-16T00-02-53Z.md`
+- Items: `P=17 F=0 B=0 M=0 S=0` of `17`
+- Contexto: merge limpo de `origin/main` (com a F02 integrada pelo PR #4); 151 testes da solução passando após a merge
+- Circuit-breaker status: `not tripped`
+
+---
+
+## Final Verdict
+
+**Status:** `success`
+
+**Completed at:** `2026-12-16T00:06:00Z`
+
+**Total cycles:** `1` (1 implement-feature + `0` fix-runner)
+
+**Total commits across cycles:** `8` (`8` from implement-feature phases + `0` fix commits)
+
+**All eval-reports produced:**
+
+1. `docs/F03-clientes-idempotentes-dos-quatro-sistemas/eval-report-2026-12-15T23-57-47Z.md`
+2. `docs/F03-clientes-idempotentes-dos-quatro-sistemas/eval-report-2026-12-16T00-02-53Z.md` (pós-merge)
+
+**Items still failing or blocked at end of run:**
+
+*(none)*
+
+**Items still MANUAL at end of run:**
+
+*(none)*
+
+**Termination reason (one paragraph):**
+
+Evaluator clean no ciclo 0 (17/17 itens, 7/7 ACs) e de novo depois da merge de `origin/main`. Gates conferidos pelo orquestrador antes do PR.
+
+---
+
+## Soft-fails (run-level)
+
+*(none)*
