@@ -9,7 +9,7 @@ from scripts.avaliador.clone import ler_env
 
 RAIZ = Path(__file__).resolve().parents[1]
 FORMATO_CHAVE_GOOGLE = r"AIza[0-9A-Za-z_-]{35}"
-SEGREDOS = ("GOOGLE_API_KEY", "MODELO_AGENTE")
+SEGREDOS = ("GOOGLE_API_KEY",)
 
 
 def _git(*argumentos: str) -> subprocess.CompletedProcess:
@@ -49,3 +49,8 @@ def test_env_example_sem_valores_secretos():
     for nome in SEGREDOS:
         assert nome in valores
         assert valores[nome] == "", f"{nome} precisa estar vazio no .env.example"
+
+
+def test_env_example_traz_o_modelo_preenchido():
+    """O avaliador só preenche a chave (passo 1): o modelo precisa vir no exemplo."""
+    assert ler_env(RAIZ / ".env.example").get("MODELO_AGENTE", "").strip()

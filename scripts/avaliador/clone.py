@@ -7,8 +7,6 @@ citam só o nome da variável.
 import subprocess
 from pathlib import Path
 
-VARIAVEIS_DO_CLONE = ("GOOGLE_API_KEY", "MODELO_AGENTE")
-
 
 class EnvInvalido(ValueError):
     """O `.env` de origem não tem o que o clone precisa."""
@@ -20,8 +18,12 @@ class CloneFalhou(RuntimeError):
 
 def ler_env(caminho: Path) -> dict[str, str]:
     """Lê `NOME=valor` de um arquivo `.env`, ignorando comentários e aspas nas pontas."""
+    return _valores(Path(caminho).read_text(encoding="utf-8"))
+
+
+def _valores(texto: str) -> dict[str, str]:
     valores = {}
-    for linha in Path(caminho).read_text(encoding="utf-8").splitlines():
+    for linha in texto.splitlines():
         linha = linha.strip()
         if not linha or linha.startswith("#") or "=" not in linha:
             continue
@@ -34,19 +36,22 @@ def ler_env(caminho: Path) -> dict[str, str]:
     return valores
 
 
-def montar_env(exemplo: str, origem_env: dict[str, str], modelo: str | None = None) -> str:
-    """O `.env` do clone: o exemplo com `GOOGLE_API_KEY` e `MODELO_AGENTE` preenchidos.
+def montar_env(
+    exemplo: str, origem_env: dict[str, str], modelo: str | None = None
+) -> tuple[str, str]:
+    """O `.env` do clone e o modelo usado, como no passo 1 do `DESAFIO.md`.
 
-    A chave vem do `.env` de origem; o modelo vem de `modelo` ou, sem ele, da origem.
-    As demais linhas do exemplo ficam como estão.
+    O avaliador copia o exemplo e preenche só a chave: `GOOGLE_API_KEY` vem do
+    `.env` de origem e `MODELO_AGENTE` fica o do exemplo, salvo se `modelo`
+    for informado. As demais linhas do exemplo ficam como estão.
     """
-    valores = {
-        "GOOGLE_API_KEY": origem_env.get("GOOGLE_API_KEY", "").strip(),
-        "MODELO_AGENTE": (modelo or origem_env.get("MODELO_AGENTE", "")).strip(),
-    }
-    for nome, valor in valores.items():
-        if not valor:
-            raise EnvInvalido(f"o .env de origem não tem {nome} preenchido")
+    chave = origem_env.get("GOOGLE_API_KEY", "").strip()
+    if not chave:
+        raise EnvInvalido("o .env de origem não tem GOOGLE_API_KEY preenchido")
+    modelo = (modelo or _valores(exemplo).get("MODELO_AGENTE", "")).strip()
+    if not modelo:
+        raise EnvInvalido("MODELO_AGENTE vazio no .env.example (e sem --modelo)")
+    valores = {"GOOGLE_API_KEY": chave, "MODELO_AGENTE": modelo}
     linhas = []
     preenchidas = set()
     for linha in exemplo.splitlines():
@@ -57,7 +62,7 @@ def montar_env(exemplo: str, origem_env: dict[str, str], modelo: str | None = No
         else:
             linhas.append(linha)
     linhas += [f"{n}={v}" for n, v in valores.items() if n not in preenchidas]
-    return "\n".join(linhas) + "\n"
+    return "\n".join(linhas) + "\n", modelo
 
 
 def _git(*argumentos: str, cwd: Path | None = None) -> str:
@@ -81,8 +86,9 @@ def sha(destino: Path) -> str:
     return _git("rev-parse", "--short", "HEAD", cwd=destino)
 
 
-def preparar_env(clone: Path, origem_env: Path, modelo: str | None) -> None:
-    """Copia o `.env.example` do clone para o `.env` do clone, com chave e modelo."""
+def preparar_env(clone: Path, origem_env: Path, modelo: str | None) -> str:
+    """Copia o `.env.example` do clone para o `.env` do clone com a chave; devolve o modelo."""
     exemplo = (clone / ".env.example").read_text(encoding="utf-8")
-    texto = montar_env(exemplo, ler_env(origem_env), modelo)
+    texto, modelo_usado = montar_env(exemplo, ler_env(origem_env), modelo)
     (clone / ".env").write_text(texto, encoding="utf-8")
+    return modelo_usado
