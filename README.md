@@ -289,13 +289,13 @@ tentativas, o pedido termina em `falhou`, nunca em `concluido` com sobra.
 
 ### Variáveis do `.env`
 
-Copie o `.env.example` para `.env` na raiz e preencha a chave e o modelo. O
-`.env` não é versionado.
+Copie o `.env.example` para `.env` na raiz e preencha a chave. O modelo já vem
+preenchido (`gemini-3.5-flash-lite`) e pode ser trocado. O `.env` não é versionado.
 
 | Variável | Obrigatória | Papel |
 |---|---|---|
 | `GOOGLE_API_KEY` | sim | Chave do Google AI Studio usada pelo agente extrator |
-| `MODELO_AGENTE` | sim | Nome do modelo Gemini do agente extrator |
+| `MODELO_AGENTE` | sim (já preenchida: `gemini-3.5-flash-lite`) | Nome do modelo Gemini do agente extrator |
 | `NIMBUS_SISTEMAS_URL` | não (`http://localhost:8100`) | Endereço dos sistemas simulados |
 | `NIMBUS_DIRETORIO_URL` | não (`http://localhost:8765/mcp`) | Endereço do diretório MCP |
 | `ESTEIRA_DB` | não (`var/esteira.db`) | Arquivo SQLite com sessões, pedidos e trilha |
@@ -303,16 +303,23 @@ Copie o `.env.example` para `.env` na raiz e preencha a chave e o modelo. O
 
 ### Modelos
 
-- **Desenvolvimento:** `gemini-3.5-flash-lite` — 4/4 pedidos extraídos
-  corretamente na medição da F05, latência média de 4,9 s.
-- **Validação (fluxo do avaliador):** `gemini-3.8-flash` — 4/4 acertos, mas
-  latência média de cerca de 132 s por pedido (até 228 s). Uma chamada a
-  `POST /pedidos` pode levar alguns minutos: use um cliente HTTP com timeout
-  longo (o roteiro abaixo usa 900 s).
+Dois modelos foram medidos com os pedidos do avaliador
+(`docs/F05-agente-extrator-e-conferencia-no-diretorio/medicao-modelos.md`):
 
-A cota do plano gratuito é diária e por modelo; usar um modelo para
-desenvolver e outro para validar evita ficar sem cota no meio do fluxo. A
-medição está em `docs/F05-agente-extrator-e-conferencia-no-diretorio/medicao-modelos.md`.
+| Modelo | Acertos | Latência média | Papel |
+|---|---|---|---|
+| `gemini-3.5-flash-lite` | 4/4 | 4,9 s | Padrão do `.env.example`: validação e fluxo do avaliador |
+| `gemini-3.8-flash` | 4/4 | 132 s (até 228 s) | Alternativa |
+
+O padrão é o `gemini-3.5-flash-lite`: acerta tanto quanto o outro e responde
+cada pedido em segundos. Com ele, o roteiro do avaliador passou os 12 passos num
+clone limpo, cada pedido em cerca de 20 s. Com o `gemini-3.8-flash`, uma chamada
+a `POST /pedidos` pode levar minutos e estourar o timeout de clientes HTTP
+comuns.
+
+A cota do plano gratuito é diária e por modelo. Para desenvolver, use um modelo
+diferente do de validação, trocando `MODELO_AGENTE` no `.env`, e não fique sem
+cota no meio do fluxo do avaliador.
 
 ### Subir os serviços e a API
 
@@ -336,16 +343,17 @@ Com as portas 8000, 8100 e 8765 livres, o comando abaixo clona o repositório
 (no `HEAD` commitado) num diretório temporário, monta o `.env` do clone a
 partir do `.env.example` e da chave do `.env` da raiz, roda `uv sync`, sobe os
 três serviços e executa os passos 1 a 12 do `DESAFIO.md`, inclusive o
-reinício da API no passo 7. O relatório vai para
+reinício da API no passo 7. Como no passo 1 do enunciado, só a chave é
+preenchida e o modelo é o do `.env.example`. O relatório vai para
 `docs/F08-documentacao-e-verificacao-da-entrega/verificacao-<timestamp>.md`.
 
 ```
-uv run python scripts/fluxo_avaliador.py --modelo gemini-3.8-flash
+uv run python scripts/fluxo_avaliador.py
 ```
 
 Opções: `--origem <caminho|URL>` e `--ref <branch|SHA>` para verificar outro
 repositório (por exemplo, o fork no GitHub), `--env <arquivo>`, `--modelo <nome>`
-(sem ele, vale o `MODELO_AGENTE` do `.env`), `--manter-clone` e
+(sem ele, vale o `MODELO_AGENTE` do `.env.example`), `--manter-clone` e
 `--saida <pasta>`. Sai com 0 quando os 12 passos passam, 1 quando algum falha
 e 2 quando uma pré-condição falta (porta ocupada, `.env` sem chave, clone falhou).
 
