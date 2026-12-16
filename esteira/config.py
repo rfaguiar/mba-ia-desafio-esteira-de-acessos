@@ -59,3 +59,12 @@ def carregar_config() -> Config:
         nimbus_diretorio_url=ler("NIMBUS_DIRETORIO_URL") or PADRAO_DIRETORIO_URL,
         caminho_banco=Path(ler("ESTEIRA_DB") or PADRAO_BANCO).resolve(),
     )
+
+
+def aplicar_credenciais_gemini(config: Config) -> None:
+    """Expõe a chave do AI Studio ao SDK `google-genai`, que lê o ambiente do processo.
+
+    Não sobrescreve o que já estiver definido no ambiente.
+    """
+    os.environ.setdefault("GOOGLE_API_KEY", config.google_api_key)
+    os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "FALSE")

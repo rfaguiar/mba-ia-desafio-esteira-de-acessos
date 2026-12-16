@@ -10,6 +10,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_response import LlmResponse
+from google.genai import types
 from mcp.types import CallToolResult
 
 from esteira.app import criar_api
@@ -209,3 +212,49 @@ class DiretorioFalso:
 @pytest.fixture
 def diretorio_falso() -> DiretorioFalso:
     return DiretorioFalso()
+
+
+# --- modelo falso: respostas roteirizadas, sem chamar o Gemini ---
+
+
+class LlmFalso(BaseLlm):
+    """Devolve as respostas na ordem: `str` vira texto, `Exception` é lançada.
+
+    Guarda as requisições recebidas para conferir prompt e instrução.
+    """
+
+    def __init__(self, respostas: list[str | Exception]):
+        super().__init__(model="modelo-falso")
+        self._respostas = list(respostas)
+        self._requisicoes: list[Any] = []
+
+    @property
+    def chamadas(self) -> int:
+        return len(self._requisicoes)
+
+    @property
+    def prompts(self) -> list[str]:
+        """O texto do conteúdo enviado em cada chamada."""
+        return [
+            "".join(p.text or "" for c in r.contents for p in (c.parts or []))
+            for r in self._requisicoes
+        ]
+
+    @property
+    def instrucoes(self) -> list[str]:
+        return [str(r.config.system_instruction or "") for r in self._requisicoes]
+
+    async def generate_content_async(self, llm_request, stream=False):
+        self._requisicoes.append(llm_request)
+        if not self._respostas:
+            raise AssertionError("o modelo falso foi chamado mais vezes do que o roteiro")
+        resposta = self._respostas.pop(0)
+        if isinstance(resposta, Exception):
+            raise resposta
+        yield LlmResponse(content=types.Content(role="model", parts=[types.Part(text=resposta)]))
+
+
+@pytest.fixture
+def llm_falso():
+    """Fábrica: `llm_falso(resposta1, resposta2, ...)` devolve um `LlmFalso`."""
+    return lambda *respostas: LlmFalso(list(respostas))
