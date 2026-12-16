@@ -40,3 +40,10 @@ Branch: `feature/F02-politica-de-acessos-e-regra-de-e-mail`. Nenhuma dependênci
 ## Pendências para o avaliador
 
 - Nenhuma. A F02 não tem rota HTTP nem chamada de rede; a F06 e a F07 consomem estas funções.
+
+## Situação final
+
+- Avaliação: clean (16/16 itens, 8/8 ACs), em `eval-report-2026-12-15T23-03-43Z.md`.
+- PR: [#4](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/4), com merge na `main` do fork (commit `aa2cd63`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.
