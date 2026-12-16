@@ -105,13 +105,13 @@
         "F04",
         "F05"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F07-workflow-de-desligamento/eval-report-2026-12-16T14-25-12Z.md",
       "started_at": "2026-12-16T14:06:41Z",
-      "updated_at": "2026-12-16T14:23:58Z",
-      "completed_at": null
+      "updated_at": "2026-12-16T14:32:00Z",
+      "completed_at": "2026-12-16T14:32:00Z"
     },
     "F08": {
       "name": "Documentação e verificação da entrega",
