@@ -366,3 +366,13 @@ async def test_retomada_apos_novo_runner(montar, llm_falso):
     assert registro.pedido == {**RODRIGO_SEM_TIME, "time": "dados"}
     assert registro.pendencia is None
     assert segundo_llm.chamadas == 1
+
+
+async def test_motivo_da_falha_cita_o_erro_real_do_modelo(montar, llm_falso, gravador):
+    erro = RuntimeError("404 NOT_FOUND modelo indisponível")
+    servico = montar(llm_falso(erro, erro, erro))
+
+    await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    motivo = _trilha(gravador)[-1]["detalhe"]["motivo"]
+    assert "RuntimeError: 404 NOT_FOUND modelo indisponível" in motivo

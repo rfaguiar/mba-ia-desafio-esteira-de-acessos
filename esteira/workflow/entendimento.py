@@ -142,7 +142,8 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
                     run_id=f"extracao-{rodada}-{tentativa}",
                 )
             except Exception as erro:
-                causa = erro.__cause__ or erro
+                # O ADK embrulha a falha do filho em `DynamicNodeFailError.error`.
+                causa = getattr(erro, "error", None) or erro.__cause__ or erro
                 ultimo_erro = f"{type(causa).__name__}: {causa}"
                 continue
             try:
