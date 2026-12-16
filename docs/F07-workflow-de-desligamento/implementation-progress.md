@@ -55,3 +55,12 @@ Nenhuma nova. Valem as da F06: o `JoinNode` exige todos os predecessores, por is
   - **Fulano Inexistente da Silva:** `201`, `aguardando_resposta`, pendência `dado_faltante` com id e mensagem; nenhuma escrita no registro.
   - **Passo 10 (Priscila, e-mail `indisponivel` 2 vezes):** `201`, `concluido`, `email/priscila.alencar@nimbus.dev` em `revogados`; remoções do e-mail com status `503`, `503`, `204`; estado vazio; nenhum `duplicado`. `nimbus-verificar --desligado` → 0.
   - Numa rodada, o Gemini respondeu `503 UNAVAILABLE` três vezes e o pedido do Marcos terminou em `falhou` na extração (comportamento da F05, antes de qualquer revogação). A repetição do roteiro passou inteira, duas vezes.
+
+## Situação final
+
+- Avaliação: clean (8/8 itens, 9/9 ACs e 8 quality gates), em `eval-report-2026-12-16T14-25-12Z.md`, sem ciclos de correção.
+- O contrato foi corrigido antes da avaliação (commit `9d30672`): a definição de "chamada de escrita" passou a excluir as leituras `listar_*` que o `nimbus-sistemas` registra.
+- PR: [#12](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/12), com merge na `main` do fork (commit `5b78acf`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature, e os dois critérios de integração da F07, marcados na seção 9 do `docs/PRD.md`.
+- Onda 4 concluída (F06 e F07). Próxima: onda 5, F08 (Documentação e verificação da entrega), com o modelo de validação no `.env` para o roteiro final.

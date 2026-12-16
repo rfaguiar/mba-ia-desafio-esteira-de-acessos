@@ -529,13 +529,13 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [x] `acessos.criados` da Carla lista 8 itens no formato `{sistema, recurso}`, e `revogados` é `[]`.
 
 ### F07. Workflow de desligamento
-- [ ] **[DESAFIO]** O desligamento deixa a pessoa sem nenhum acesso e o verificador com `--desligado` sai com código 0 (passo 9).
-- [ ] **[DESAFIO]** Os acessos de outras pessoas continuam intactos (passo 9).
-- [ ] **[DESAFIO]** Com um sistema fora do ar, o desligamento ainda conclui sem sobra (passo 10).
-- [ ] `Desligamento do Marcos Vieira, último dia 30/04.` conclui sem pendência, com `pedido.tipo = desligamento` e `acessos.revogados` não vazio (passo 9).
-- [ ] O estado da Priscila Alencar em `GET /admin/estado` é idêntico antes e depois do desligamento do Marcos (passo 9).
-- [ ] `GET /admin/registro` do desligamento mostra chamadas de remoção a sistemas diferentes com intervalos sobrepostos.
-- [ ] Desligamento de uma pessoa que não existe no diretório gera pendência `dado_faltante` e nenhuma chamada de remoção.
+- [x] **[DESAFIO]** O desligamento deixa a pessoa sem nenhum acesso e o verificador com `--desligado` sai com código 0 (passo 9).
+- [x] **[DESAFIO]** Os acessos de outras pessoas continuam intactos (passo 9).
+- [x] **[DESAFIO]** Com um sistema fora do ar, o desligamento ainda conclui sem sobra (passo 10).
+- [x] `Desligamento do Marcos Vieira, último dia 30/04.` conclui sem pendência, com `pedido.tipo = desligamento` e `acessos.revogados` não vazio (passo 9).
+- [x] O estado da Priscila Alencar em `GET /admin/estado` é idêntico antes e depois do desligamento do Marcos (passo 9).
+- [x] `GET /admin/registro` do desligamento mostra chamadas de remoção a sistemas diferentes com intervalos sobrepostos.
+- [x] Desligamento de uma pessoa que não existe no diretório gera pendência `dado_faltante` e nenhuma chamada de remoção.
 
 ### F08. Documentação e verificação da entrega
 - [ ] **[DESAFIO]** Os comandos do README sobem a API em `http://localhost:8000` com os serviços da Nimbus no ar (passo 1).
@@ -556,6 +556,6 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [ ] Os sensíveis devolvidos pela F02 são exatamente os `acessos` da pendência de aprovação da F06.
 - [ ] O gestor devolvido pela F05 (via `consultar_time`) é o `gestor` da pendência de aprovação da F06.
 - [ ] Cada tentativa registrada pelos clientes da F03 na admissão (F06) e no desligamento (F07) aparece na trilha (F04) como `chamada_sistema`, com status e decisão.
-- [ ] A união de times e canais da F02 é a lista revogada pela F07: o registro do desligamento contém `DELETE` para cada time e canal da união.
-- [ ] O e-mail confirmado pela F05 via `consultar_colaborador` é o único e-mail usado nas chamadas de remoção da F07.
+- [x] A união de times e canais da F02 é a lista revogada pela F07: o registro do desligamento contém `DELETE` para cada time e canal da união.
+- [x] O e-mail confirmado pela F05 via `consultar_colaborador` é o único e-mail usado nas chamadas de remoção da F07.
 - [ ] A seção Garantias do README (F08) referencia arquivos e funções que existem na F06 e na F07.
