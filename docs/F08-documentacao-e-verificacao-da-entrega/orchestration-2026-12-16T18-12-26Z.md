@@ -48,7 +48,7 @@
 - **Final status:** `success`.
 - **Total cycles:** 1 in this run. Counting the paused run `2026-12-16T15-17-10Z`, the total is 1 implement + 1 fix + 2 evaluators.
 - **Eval-reports:** `eval-report-2026-12-16T18-13-30Z.md` (clean) and `eval-report-2026-12-16T16-22-08Z.md` (pending, from the previous run).
-- **PR:** see the chat report / step 7.
+- **PR:** opened at https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/14 (base `main` of the fork). Merging with `origin/main` was already up to date, so no re-eval was needed. The repository has issues disabled, so the PR has no `Closes`.
 
 ---
 
