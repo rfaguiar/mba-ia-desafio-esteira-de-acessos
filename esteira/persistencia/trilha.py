@@ -8,7 +8,13 @@ from esteira.persistencia.banco import agora_local, transacao
 
 
 def registrar_etapa(caminho: Path, pedido_id: str, etapa: str, detalhe: dict[str, Any]) -> None:
+    """Grava a etapa com o horário tomado já com o bloqueio de escrita.
+
+    Assim a ordem do `id` e a do `horario` coincidem mesmo com gravações
+    concorrentes (ramos paralelos do workflow).
+    """
     with transacao(caminho) as conexao:
+        conexao.execute("BEGIN IMMEDIATE")
         conexao.execute(
             "INSERT INTO trilha (pedido_id, horario, etapa, detalhe) VALUES (?, ?, ?, ?)",
             (pedido_id, agora_local(), etapa, json.dumps(detalhe, ensure_ascii=False, default=str)),

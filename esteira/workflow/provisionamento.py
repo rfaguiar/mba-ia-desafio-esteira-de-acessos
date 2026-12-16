@@ -13,6 +13,10 @@ pedir_aprovacao → aplicar_decisao) → juntar → consolidar`.
 - Paralelo (garantia 4): cada sistema é um ramo de fan-out. O ramo de
   aprovação sempre existe, porque o `JoinNode` exige todos os predecessores
   concluídos: sem sensíveis ele conclui na hora, sem pausar.
+
+A trilha é gravada com `registrar_async`: os ramos rodam juntos com o
+`DatabaseSessionService` no mesmo loop, e uma escrita síncrona no SQLite
+bloquearia o loop enquanto a sessão segura o bloqueio de escrita.
 """
 
 import asyncio
@@ -94,12 +98,12 @@ def criar_nos_provisionamento(dependencias: DependenciasProvisionamento) -> NosP
         """Operações em sequência; uma falha não interrompe as demais do ramo."""
 
         async def ao_tentar(tentativa: Tentativa) -> None:
-            gravador.registrar(pedido_id, Etapa.CHAMADA_SISTEMA, tentativa.as_dict())
+            await gravador.registrar_async(pedido_id, Etapa.CHAMADA_SISTEMA, tentativa.as_dict())
 
         garantidos, falhas = [], []
         for acesso in acessos:
             desfecho = await operacao(acesso, email, pedido_id, ao_tentar)
-            gravador.registrar(
+            await gravador.registrar_async(
                 pedido_id,
                 Etapa.ACESSO_CONCLUIDO,
                 {
@@ -136,7 +140,7 @@ def criar_nos_provisionamento(dependencias: DependenciasProvisionamento) -> NosP
             "nao_sensiveis": [a.as_dict() for a in calculados.nao_sensiveis],
             "sensiveis": [a.as_dict() for a in calculados.sensiveis],
         }
-        gravador.registrar(
+        await gravador.registrar_async(
             ctx.session.id,
             Etapa.ACESSOS_CALCULADOS,
             {k: admissao[k] for k in ("email", "nao_sensiveis", "sensiveis")},
@@ -151,7 +155,7 @@ def criar_nos_provisionamento(dependencias: DependenciasProvisionamento) -> NosP
 
         return executar_ramo
 
-    def pedir_aprovacao(ctx: Context, node_input: dict[str, Any]) -> Any:
+    async def pedir_aprovacao(ctx: Context, node_input: dict[str, Any]) -> Any:
         """Sem sensíveis passa direto; com sensíveis pausa só este ramo."""
         if not node_input["sensiveis"]:
             return {"aprovado": None}
@@ -160,7 +164,7 @@ def criar_nos_provisionamento(dependencias: DependenciasProvisionamento) -> NosP
         mensagem, payload = montar_aprovacao(
             pedido["pessoa"], pedido["time"], node_input["gestor"], node_input["sensiveis"]
         )
-        gravador.registrar(
+        await gravador.registrar_async(
             ctx.session.id,
             Etapa.APROVACAO_SOLICITADA,
             {
@@ -186,7 +190,7 @@ def criar_nos_provisionamento(dependencias: DependenciasProvisionamento) -> NosP
         }
         if sensiveis:
             pedido_id = ctx.session.id
-            gravador.registrar(
+            await gravador.registrar_async(
                 pedido_id,
                 Etapa.DECISAO_GESTOR,
                 {"pendencia_id": id_pendencia_aprovacao(pedido_id), "aprovado": aprovado},
