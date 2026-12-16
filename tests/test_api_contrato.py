@@ -100,7 +100,7 @@ def test_post_pedidos_201_cinco_campos(cliente):
     assert resposta.headers["content-type"].startswith("application/json")
     corpo = resposta.json()
     assert set(corpo) == CINCO_CAMPOS
-    assert corpo["situacao"] == "falhou"
+    assert corpo["situacao"] == "concluido"
     assert corpo["pendencia"] is None
     assert corpo["pedido"] == {
         "tipo": "admissao",
@@ -109,7 +109,9 @@ def test_post_pedidos_201_cinco_campos(cliente):
         "cargo": "engenheiro-de-software",
         "nivel": "pleno",
     }
-    assert corpo["acessos"] == {"criados": [], "revogados": []}
+    assert len(corpo["acessos"]["criados"]) == 8
+    assert all(set(a) == {"sistema", "recurso"} for a in corpo["acessos"]["criados"])
+    assert corpo["acessos"]["revogados"] == []
 
 
 def test_post_sem_texto_422_nao_cria(cliente, config_teste):
@@ -181,8 +183,7 @@ def test_trilha_lista_etapas(cliente):
     assert all(set(item) == {"horario", "etapa", "detalhe"} for item in trilha)
     assert trilha[0]["etapa"] == "pedido_recebido"
     assert [item["horario"] for item in trilha] == sorted(item["horario"] for item in trilha)
-    assert trilha[-1]["etapa"] == "pedido_falhou"
-    assert trilha[-1]["detalhe"]["motivo"]
+    assert trilha[-1]["etapa"] == "pedido_concluido"
     assert all(HORARIO_COM_FUSO.match(item["horario"]) for item in trilha)
     etapas = [item["etapa"] for item in trilha]
     no_executado = etapas.index("no_executado")

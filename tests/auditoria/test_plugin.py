@@ -133,7 +133,7 @@ async def test_erro_dentro_do_callback_nao_propaga(plugin, caplog):
     assert any(r.name == "esteira.auditoria" for r in caplog.records)
 
 
-# --- plugin registrado no App, com Runner real e o grafo da F05 ---
+# --- plugin registrado no App, com Runner real e o grafo completo ---
 
 
 def test_app_adk_registra_plugins(plugin, config_teste):
@@ -156,7 +156,7 @@ async def test_plugin_com_runner_real_registra_os_nos(config_teste):
     trilha = gravador.listar("p1")
     etapas = [item["etapa"] for item in trilha]
     assert etapas[0] == "pedido_recebido"
-    assert etapas[-1] == "pedido_falhou"
+    assert etapas[-1] == "pedido_concluido"
     nos = [item["detalhe"]["no"] for item in trilha if item["etapa"] == "no_executado"]
-    for nome in ("preparar_extracao", "extrair", "conferir", "encerrar"):
+    for nome in ("preparar_extracao", "extrair", "conferir", "calcular_acessos", "encerrar"):
         assert any(nome in no for no in nos), nome

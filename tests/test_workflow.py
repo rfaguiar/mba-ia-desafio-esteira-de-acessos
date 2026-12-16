@@ -5,7 +5,6 @@ from google.adk.events import RequestInput
 from esteira.app import criar_runner
 from esteira.auditoria import Etapa, GravadorTrilha
 from esteira.persistencia import RepositorioPedidos, listar_trilha, preparar_banco
-from esteira.workflow.entendimento import MOTIVO_PROVISORIO_F05
 from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente, ServicoPedidos
 from esteira.workflow.grafo import criar_app_adk
 from tests.conftest import CARLA_JSON, montar_workflow
@@ -53,20 +52,19 @@ async def montar_servico(config_teste):
         await runner.close()
 
 
-async def test_executor_marca_falhou_com_fim_provisorio(montar_servico, config_teste):
+async def test_executor_conclui_a_admissao_da_carla(montar_servico, config_teste):
     servico = montar_servico()
 
     registro = await servico.executar_pedido("p1", "Admissão da Carla")
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pendencia is None
     assert registro.pedido["pessoa"] == "Carla Mendes"
     assert servico.consultar("p1") == registro
     trilha = listar_trilha(config_teste.caminho_banco, "p1")
     assert trilha[0]["etapa"] == "pedido_recebido"
     assert trilha[0]["detalhe"] == {"texto": "Admissão da Carla"}
-    assert trilha[-1]["etapa"] == "pedido_falhou"
-    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    assert trilha[-1]["etapa"] == "pedido_concluido"
 
 
 async def test_executor_grava_pelo_gravador(montar_servico):
@@ -82,7 +80,7 @@ async def test_executor_grava_pelo_gravador(montar_servico):
 
     await servico.executar_pedido("p1", "texto")
 
-    assert gravadas == [("p1", Etapa.PEDIDO_RECEBIDO), ("p1", Etapa.PEDIDO_FALHOU)]
+    assert gravadas == [("p1", Etapa.PEDIDO_RECEBIDO), ("p1", Etapa.PEDIDO_CONCLUIDO)]
 
 
 async def test_falha_na_trilha_nao_interrompe_o_pedido(montar_servico, tmp_path):
@@ -93,7 +91,7 @@ async def test_falha_na_trilha_nao_interrompe_o_pedido(montar_servico, tmp_path)
 
     registro = await servico.executar_pedido("p1", "texto")
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pedido_id == "p1"
 
 
