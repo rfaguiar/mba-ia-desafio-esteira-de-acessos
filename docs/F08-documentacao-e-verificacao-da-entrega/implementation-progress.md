@@ -170,3 +170,32 @@ não aparece em nenhum relatório.
 - **Pendente fora da F08:** nove critérios de *Cross-Feature Integration* do PRD
   continuam desmarcados. Nenhum eval-report os registra como verificados, embora
   o roteiro 12/12 exercite boa parte deles.
+## Auditoria pós-entrega (2026-12-16)
+
+Auditoria completa contra o `DESAFIO.md` (código, testes, roteiro 12/12 num
+clone limpo). Três ajustes:
+
+- **`.env.example` sem modelo.** O passo 1 do enunciado copia o exemplo e
+  preenche só a chave; com `MODELO_AGENTE` vazio, `uv run esteira-api` parava
+  com "Variável obrigatória ausente". O roteiro não pegava isso porque
+  preenchia o modelo sozinho. **Correção:** o exemplo traz
+  `MODELO_AGENTE=gemini-3.5-flash-lite` (não é segredo) e o roteiro preenche só
+  a chave, mantendo o modelo do exemplo salvo `--modelo`; exemplo sem modelo
+  vira pré-condição (código 2). Testes: `tests/avaliador/test_clone.py` e
+  `tests/test_segredos.py`.
+- **Modelo padrão.** O `gemini-3.8-flash` (132 s em média por pedido) arrisca o
+  timeout do cliente HTTP do avaliador. O padrão passa a ser o
+  `gemini-3.5-flash-lite` (4/4 na medição, cerca de 20 s por pedido no
+  roteiro); o `gemini-3.8-flash` fica como alternativa no README.
+- **Critérios de integração do PRD.** Os nove itens de *Cross-Feature
+  Integration* foram conferidos e marcados: 550 e 552–558 no banco do clone
+  do roteiro (sessões, registro, trilha: `pergunta_rh`/`resposta_rh`,
+  `acessos_calculados` igual à política, sensíveis e gestor da pendência,
+  e-mail da Carla, `chamada_sistema` com status e decisão); 549 no código
+  (`Sistemas.de_config`, `abrir_diretorio`, `criar_extrator` lendo a `Config`)
+  e em `tests/sistemas/test_fachada.py` e `tests/test_config.py`.
+
+**Verificação:** `uv run python scripts/fluxo_avaliador.py`, sem `--modelo`,
+passou os 12 passos no SHA `36477f8` em cerca de 3 min:
+[`verificacao-2026-12-16T19-39-08Z.md`](verificacao-2026-12-16T19-39-08Z.md).
+`uv run pytest tests`: 441 passed.

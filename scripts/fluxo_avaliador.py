@@ -66,7 +66,9 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--origem", default=str(RAIZ), help="caminho ou URL a clonar")
     parser.add_argument("--ref", default="HEAD", help="branch ou SHA a verificar")
     parser.add_argument("--env", default=str(RAIZ / ".env"), help=".env com a chave")
-    parser.add_argument("--modelo", default=None, help="MODELO_AGENTE do clone")
+    parser.add_argument(
+        "--modelo", default=None, help="MODELO_AGENTE do clone (padrão: o do .env.example)"
+    )
     parser.add_argument("--manter-clone", action="store_true", help="não apaga o clone")
     parser.add_argument("--saida", default=str(SAIDA_PADRAO), help="pasta do relatório")
     return parser.parse_args(argv)
@@ -120,7 +122,7 @@ def _executar(args: argparse.Namespace) -> int:
     if not segredo:
         print(f"O .env {env} não tem GOOGLE_API_KEY preenchido.")
         return PRECONDICAO
-    modelo = args.modelo or ler_env(env).get("MODELO_AGENTE", "").strip()
+    modelo = args.modelo or "(do .env.example)"
 
     inicio = _agora()
     carimbo = inicio.strftime("%Y-%m-%dT%H-%M-%SZ")
@@ -134,8 +136,8 @@ def _executar(args: argparse.Namespace) -> int:
         print(f"Clonando {args.origem} ({args.ref}) em {clone} ...", flush=True)
         clonar(args.origem, args.ref, clone)
         execucao.sha = sha(clone)
-        preparar_env(clone, env, args.modelo)
-        print(f"SHA {execucao.sha}, modelo {modelo}. Rodando uv sync ...", flush=True)
+        execucao.modelo = preparar_env(clone, env, args.modelo)
+        print(f"SHA {execucao.sha}, modelo {execucao.modelo}. Rodando uv sync ...", flush=True)
         _uv_sync(clone)
     except (CloneFalhou, EnvInvalido, OSError) as erro:
         execucao.erro = f"pré-condição: {erro}"
