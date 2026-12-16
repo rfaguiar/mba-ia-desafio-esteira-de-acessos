@@ -1,7 +1,12 @@
 """Funções puras da revogação do desligamento (F07)."""
 
 from esteira.sistemas import Desfecho
-from esteira.workflow.revogacao import papeis_revogados, revogados_do_ramo
+from esteira.workflow.revogacao import (
+    ORDEM_RAMOS_DESLIGAMENTO,
+    consolidar_revogacao,
+    papeis_revogados,
+    revogados_do_ramo,
+)
 
 UNIAO_TIMES = ["pagamentos", "risco", "plataforma", "infraestrutura", "dados"]
 
@@ -104,3 +109,64 @@ def test_papeis_revogados_papel_com_uma_atribuicao_que_falhou_nao_e_revogado():
 
     assert revogados == []
     assert falhas == [{"sistema": "nuvem", "recurso": "n2", "motivo": "limite de tentativas"}]
+
+
+def _ramo(sistema, *revogados, falhas=()):
+    return {"sistema": sistema, "revogados": list(revogados), "falhas": list(falhas)}
+
+
+def _saidas(**trocas):
+    saidas = {
+        "revogar_nuvem": _ramo("nuvem", _a("nuvem", "leitura-basica")),
+        "revogar_chat": _ramo("chat", _a("chat", "geral"), _a("chat", "avisos")),
+        "revogar_github": _ramo("github", _a("github", "pagamentos")),
+        "revogar_email": _ramo("email", _a("email", "m@nimbus.dev")),
+    }
+    saidas.update(trocas)
+    return saidas
+
+
+def test_ordem_dos_ramos_do_desligamento():
+    assert ORDEM_RAMOS_DESLIGAMENTO == (
+        "revogar_email",
+        "revogar_github",
+        "revogar_chat",
+        "revogar_nuvem",
+    )
+
+
+def test_consolidar_revogacao_concluido_na_ordem_dos_sistemas_com_criados_vazio():
+    resultado = consolidar_revogacao(_saidas())
+
+    assert resultado == {
+        "situacao": "concluido",
+        "acessos": {
+            "criados": [],
+            "revogados": [
+                _a("email", "m@nimbus.dev"),
+                _a("github", "pagamentos"),
+                _a("chat", "geral"),
+                _a("chat", "avisos"),
+                _a("nuvem", "leitura-basica"),
+            ],
+        },
+    }
+
+
+def test_consolidar_revogacao_falhou_com_revogados_parciais_e_motivo():
+    falha = {"sistema": "email", "recurso": "m@nimbus.dev", "motivo": "limite de tentativas"}
+
+    resultado = consolidar_revogacao(_saidas(revogar_email=_ramo("email", falhas=[falha])))
+
+    assert resultado["situacao"] == "falhou"
+    assert resultado["acessos"]["criados"] == []
+    assert len(resultado["acessos"]["revogados"]) == 4
+    assert resultado["motivo"] == "email/m@nimbus.dev: limite de tentativas"
+
+
+def test_consolidar_revogacao_ramo_ausente_e_falha():
+    resultado = consolidar_revogacao(_saidas(revogar_chat=None))
+
+    assert resultado["situacao"] == "falhou"
+    assert resultado["motivo"] == "revogar_chat: sem resultado"
+    assert _a("chat", "geral") not in resultado["acessos"]["revogados"]

@@ -58,3 +58,28 @@ def papeis_revogados(
         papeis[atribuicao["papel"]] = papeis.get(atribuicao["papel"], True) and ok
     revogados = [{"sistema": "nuvem", "recurso": p} for p, ok in papeis.items() if ok]
     return revogados, falhas
+
+
+ORDEM_RAMOS_DESLIGAMENTO = ("revogar_email", "revogar_github", "revogar_chat", "revogar_nuvem")
+
+
+def consolidar_revogacao(saidas: Mapping[str, Mapping[str, Any] | None]) -> dict[str, Any]:
+    """`revogados` dos ramos na ordem dos sistemas; falha ou ramo ausente → `falhou`."""
+    revogados: list[ItemRevogado] = []
+    motivos: list[str] = []
+    for nome in ORDEM_RAMOS_DESLIGAMENTO:
+        saida = saidas.get(nome)
+        if saida is None:
+            motivos.append(f"{nome}: sem resultado")
+            continue
+        revogados += [dict(item) for item in saida.get("revogados", [])]
+        motivos += [
+            f"{f['sistema']}/{f['recurso']}: {f['motivo']}" for f in saida.get("falhas", [])
+        ]
+    resultado: dict[str, Any] = {
+        "situacao": "falhou" if motivos else "concluido",
+        "acessos": {"criados": [], "revogados": revogados},
+    }
+    if motivos:
+        resultado["motivo"] = "; ".join(motivos)
+    return resultado
