@@ -4,6 +4,7 @@ import io
 import sys
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from functools import partial
 
 import uvicorn
 from fastapi import FastAPI
@@ -11,13 +12,16 @@ from google.adk import Runner, Workflow
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.sessions import DatabaseSessionService
 
+from esteira.agente import criar_extrator
 from esteira.api.erros import registrar_handlers
 from esteira.api.rotas import router
 from esteira.auditoria import GravadorTrilha, PluginTrilha
-from esteira.config import Config, ConfigInvalida, carregar_config
+from esteira.config import Config, ConfigInvalida, aplicar_credenciais_gemini, carregar_config
+from esteira.diretorio import abrir_diretorio
 from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
+from esteira.workflow.entendimento import DependenciasEntendimento
 from esteira.workflow.executor import ServicoPedidos
-from esteira.workflow.grafo import criar_app_adk
+from esteira.workflow.grafo import criar_app_adk, criar_workflow
 
 HOST = "127.0.0.1"
 PORTA = 8000
@@ -28,9 +32,19 @@ def url_sessoes(config: Config) -> str:
     return f"sqlite+aiosqlite:///{config.caminho_banco.resolve().as_posix()}"
 
 
-def criar_runner(
-    config: Config, workflow: Workflow | None = None, plugins: Sequence[BasePlugin] = ()
-) -> Runner:
+def criar_workflow_real(config: Config, gravador: GravadorTrilha) -> Workflow:
+    """Grafo com o diretório pelo MCP e o extrator no modelo de `MODELO_AGENTE`."""
+    aplicar_credenciais_gemini(config)
+    return criar_workflow(
+        DependenciasEntendimento(
+            gravador=gravador,
+            abrir_diretorio=partial(abrir_diretorio, config.nimbus_diretorio_url),
+            extrator=criar_extrator(config.modelo_agente),
+        )
+    )
+
+
+def criar_runner(config: Config, workflow: Workflow, plugins: Sequence[BasePlugin] = ()) -> Runner:
     """Runner do `App` retomável com sessões ADK persistidas no banco da esteira."""
     return Runner(
         app=criar_app_adk(workflow, plugins),
@@ -39,13 +53,18 @@ def criar_runner(
 
 
 def criar_api(config: Config, workflow: Workflow | None = None) -> FastAPI:
-    """API com ciclo de vida que prepara o banco e monta o serviço de pedidos."""
+    """API com ciclo de vida que prepara o banco e monta o serviço de pedidos.
+
+    Sem `workflow` injetado (testes injetam um com modelo e diretório falsos),
+    usa o grafo real.
+    """
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         preparar_banco(config.caminho_banco)
         gravador = GravadorTrilha(config.caminho_banco)
-        runner = criar_runner(config, workflow, plugins=[PluginTrilha(gravador)])
+        grafo = workflow or criar_workflow_real(config, gravador)
+        runner = criar_runner(config, grafo, plugins=[PluginTrilha(gravador)])
         app.state.servico = ServicoPedidos(
             runner, RepositorioPedidos(config.caminho_banco), gravador
         )

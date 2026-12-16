@@ -1,8 +1,9 @@
+import os
 from pathlib import Path
 
 import pytest
 
-from esteira.config import ConfigInvalida, carregar_config
+from esteira.config import ConfigInvalida, aplicar_credenciais_gemini, carregar_config
 
 
 def test_carrega_obrigatorias_e_padroes(ambiente_limpo):
@@ -77,3 +78,25 @@ def test_fixtures_de_ambiente_citam_variavel_ausente(ambiente_limpo, arquivo, au
 
     with pytest.raises(ConfigInvalida, match=f"Variável obrigatória ausente: {ausente}"):
         carregar_config()
+
+
+def test_aplicar_credenciais_gemini_define_ambiente(ambiente_limpo, config_teste):
+    # setenv antes do delenv: o monkeypatch passa a restaurar (apagar) no fim do teste.
+    for nome in ("GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI"):
+        ambiente_limpo.setenv(nome, "x")
+        ambiente_limpo.delenv(nome)
+
+    aplicar_credenciais_gemini(config_teste)
+
+    assert os.environ["GOOGLE_API_KEY"] == "chave-falsa-de-teste"
+    assert os.environ["GOOGLE_GENAI_USE_VERTEXAI"] == "FALSE"
+
+
+def test_aplicar_credenciais_gemini_nao_sobrescreve(ambiente_limpo, config_teste):
+    ambiente_limpo.setenv("GOOGLE_API_KEY", "chave-do-ambiente")
+    ambiente_limpo.setenv("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
+
+    aplicar_credenciais_gemini(config_teste)
+
+    assert os.environ["GOOGLE_API_KEY"] == "chave-do-ambiente"
+    assert os.environ["GOOGLE_GENAI_USE_VERTEXAI"] == "TRUE"

@@ -69,13 +69,13 @@
         "F01",
         "F04"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-15T22:03:44Z",
-      "completed_at": null
+      "report_path": "docs/F05-agente-extrator-e-conferencia-no-diretorio/eval-report-2026-12-16T12-38-04Z.md",
+      "started_at": "2026-12-16T11:46:26Z",
+      "updated_at": "2026-12-16T12:43:16Z",
+      "completed_at": "2026-12-16T12:43:16Z"
     },
     "F06": {
       "name": "Workflow de admissão com aprovação do gestor",

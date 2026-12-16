@@ -10,7 +10,8 @@ from esteira.api.erros import registrar_handlers
 from esteira.api.schemas import RespostaPedido
 from esteira.app import criar_api
 from esteira.persistencia import RegistroPedido
-from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente
+from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente, RespostaInvalida
+from tests.conftest import montar_workflow
 
 CINCO_CAMPOS = {"pedido_id", "situacao", "pendencia", "pedido", "acessos"}
 HORARIO_COM_FUSO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$")
@@ -67,6 +68,7 @@ def _app_que_lanca(erro):
     [
         (PedidoNaoEncontrado("p"), 404, "pedido não encontrado"),
         (PendenciaInexistente("x"), 409, "não existe pendência com esse id nesse pedido"),
+        (RespostaInvalida("x"), 422, 'resposta inválida: informe {"texto": "..."}'),
         (RuntimeError("inesperado"), 500, "erro interno"),
     ],
 )
@@ -100,7 +102,13 @@ def test_post_pedidos_201_cinco_campos(cliente):
     assert set(corpo) == CINCO_CAMPOS
     assert corpo["situacao"] == "falhou"
     assert corpo["pendencia"] is None
-    assert set(corpo["pedido"]) == {"tipo", "pessoa", "time", "cargo", "nivel"}
+    assert corpo["pedido"] == {
+        "tipo": "admissao",
+        "pessoa": "Carla Mendes",
+        "time": "risco",
+        "cargo": "engenheiro-de-software",
+        "nivel": "pleno",
+    }
     assert corpo["acessos"] == {"criados": [], "revogados": []}
 
 
@@ -179,7 +187,7 @@ def test_trilha_lista_etapas(cliente):
     etapas = [item["etapa"] for item in trilha]
     no_executado = etapas.index("no_executado")
     assert no_executado > 0
-    assert "no_provisorio" in trilha[no_executado]["detalhe"]["no"]
+    assert "preparar_extracao" in trilha[no_executado]["detalhe"]["no"]
 
 
 def test_responder_sem_pendencia_409(cliente):
@@ -218,3 +226,63 @@ def test_erro_na_execucao_vira_falhou_201(config_teste):
 
     assert resposta.status_code == 201
     assert resposta.json()["situacao"] == "falhou"
+
+
+# --- pergunta ao RH pela API (modelo e diretório falsos) ---
+
+TEXTO_RODRIGO = "Admissão do Rodrigo Salles como analista de produto pleno, começa semana que vem."
+RODRIGO = (
+    '{"tipo": "admissao", "pessoa": "Rodrigo Salles", "time": %s,'
+    ' "cargo": "analista-de-produto", "nivel": "pleno"}'
+)
+
+
+@pytest.fixture
+def cliente_rodrigo(config_teste):
+    respostas = [RODRIGO % "null", RODRIGO % '"Jurídico"', RODRIGO % '"dados"']
+    with TestClient(criar_api(config_teste, montar_workflow(config_teste, *respostas))) as c:
+        yield c
+
+
+def test_fluxo_do_rodrigo_pela_api(cliente_rodrigo):
+    aberto = cliente_rodrigo.post("/pedidos", json={"texto": TEXTO_RODRIGO})
+    assert aberto.status_code == 201
+    corpo = aberto.json()
+    assert corpo["situacao"] == "aguardando_resposta"
+    assert corpo["pendencia"]["tipo"] == "dado_faltante"
+    assert corpo["pedido"]["cargo"] == "analista-de-produto"
+    assert corpo["pedido"]["time"] is None
+    url = f"/pedidos/{corpo['pedido_id']}"
+    d1 = corpo["pendencia"]["id"]
+
+    invalida = cliente_rodrigo.post(
+        f"{url}/respostas", json={"pendencia_id": d1, "resposta": {"aprovado": True}}
+    )
+    assert invalida.status_code == 422
+    assert "detail" in invalida.json()
+    assert cliente_rodrigo.get(url).json() == corpo
+
+    juridico = cliente_rodrigo.post(
+        f"{url}/respostas", json={"pendencia_id": d1, "resposta": {"texto": "É do time Jurídico"}}
+    )
+    assert juridico.status_code == 200
+    d2 = juridico.json()["pendencia"]["id"]
+    assert d2 != d1
+    assert juridico.json()["situacao"] == "aguardando_resposta"
+
+    antiga = cliente_rodrigo.post(
+        f"{url}/respostas", json={"pendencia_id": d1, "resposta": {"texto": "Dados"}}
+    )
+    assert antiga.status_code == 409
+    assert cliente_rodrigo.get(url).json()["pendencia"]["id"] == d2
+
+    dados = cliente_rodrigo.post(
+        f"{url}/respostas", json={"pendencia_id": d2, "resposta": {"texto": "É do time de Dados"}}
+    )
+    assert dados.status_code == 200
+    assert dados.json()["pendencia"] is None
+    assert dados.json()["pedido"]["time"] == "dados"
+
+    trilha = cliente_rodrigo.get(f"{url}/trilha").json()
+    respostas = [i["detalhe"]["texto"] for i in trilha if i["etapa"] == "resposta_rh"]
+    assert respostas == ["É do time Jurídico", "É do time de Dados"]

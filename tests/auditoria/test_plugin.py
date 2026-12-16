@@ -12,6 +12,7 @@ from esteira.auditoria.plugin import resumir
 from esteira.persistencia import RepositorioPedidos, preparar_banco
 from esteira.workflow.executor import ServicoPedidos
 from esteira.workflow.grafo import criar_app_adk
+from tests.conftest import CARLA_JSON, montar_workflow
 
 
 @pytest.fixture
@@ -132,19 +133,20 @@ async def test_erro_dentro_do_callback_nao_propaga(plugin, caplog):
     assert any(r.name == "esteira.auditoria" for r in caplog.records)
 
 
-# --- plugin registrado no App, com Runner real e o nó provisório ---
+# --- plugin registrado no App, com Runner real e o grafo da F05 ---
 
 
-def test_app_adk_registra_plugins(plugin):
-    app = criar_app_adk(plugins=[plugin])
+def test_app_adk_registra_plugins(plugin, config_teste):
+    app = criar_app_adk(montar_workflow(config_teste), plugins=[plugin])
 
     assert app.plugins == [plugin]
 
 
-async def test_plugin_com_runner_real_registra_no_provisorio(config_teste):
+async def test_plugin_com_runner_real_registra_os_nos(config_teste):
     preparar_banco(config_teste.caminho_banco)
     gravador = GravadorTrilha(config_teste.caminho_banco)
-    runner = criar_runner(config_teste, plugins=[PluginTrilha(gravador)])
+    workflow = montar_workflow(config_teste, CARLA_JSON)
+    runner = criar_runner(config_teste, workflow, plugins=[PluginTrilha(gravador)])
     servico = ServicoPedidos(runner, RepositorioPedidos(config_teste.caminho_banco), gravador)
     try:
         await servico.executar_pedido("p1", "Admissão da Carla")
@@ -156,4 +158,5 @@ async def test_plugin_com_runner_real_registra_no_provisorio(config_teste):
     assert etapas[0] == "pedido_recebido"
     assert etapas[-1] == "pedido_falhou"
     nos = [item["detalhe"]["no"] for item in trilha if item["etapa"] == "no_executado"]
-    assert any("no_provisorio" in no for no in nos)
+    for nome in ("preparar_extracao", "extrair", "conferir", "encerrar"):
+        assert any(nome in no for no in nos), nome
