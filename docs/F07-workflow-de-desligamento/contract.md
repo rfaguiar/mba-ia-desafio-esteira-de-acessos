@@ -59,7 +59,7 @@ Cada gate precisa passar para a feature ser considerada pronta.
 
 ## HTTP API
 
-**Verification mode:** Enviar uma requisição HTTP à API em `http://localhost:8000` e, quando o item pede, aos sistemas em `http://localhost:8100` (`/admin/estado`, `/admin/registro`, `/admin/falhas`); conferir status, `Content-Type` e corpo. O registro (`GET /admin/registro`) só contém escritas: cada item é uma "chamada de escrita", com `sistema`, `operacao`, `alvo`, `status`, `efeito`, `inicio` e `fim`. Uma "chamada de remoção" é uma chamada de escrita com `operacao` `remover_conta` (e-mail, alvo = e-mail), `remover_membro` (GitHub e chat, alvo = `<time ou canal>:<e-mail>`) ou `remover_atribuicao` (nuvem, alvo = id da atribuição). "Intervalos sobrepostos" entre duas chamadas significa que o início de cada uma é anterior ao fim da outra.
+**Verification mode:** Enviar uma requisição HTTP à API em `http://localhost:8000` e, quando o item pede, aos sistemas em `http://localhost:8100` (`/admin/estado`, `/admin/registro`, `/admin/falhas`); conferir status, `Content-Type` e corpo. Cada item do registro (`GET /admin/registro`) tem `sistema`, `operacao`, `alvo`, `status`, `efeito`, `inicio` e `fim`. O registro guarda também as leituras, cuja `operacao` começa com `listar_` e cujo efeito é `nenhum`. Uma "chamada de escrita" é um item cuja `operacao` **não** começa com `listar_`. Uma "chamada de remoção" é uma chamada de escrita com `operacao` `remover_conta` (e-mail, alvo = e-mail), `remover_membro` (GitHub e chat, alvo = `<time ou canal>:<e-mail>`) ou `remover_atribuicao` (nuvem, alvo = id da atribuição). "Intervalos sobrepostos" entre duas chamadas significa que o início de cada uma é anterior ao fim da outra.
 
 ### Desligamento sem falhas
 
