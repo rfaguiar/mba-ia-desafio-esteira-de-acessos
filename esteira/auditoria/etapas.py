@@ -11,6 +11,7 @@ class Etapa(StrEnum):
     PERGUNTA_RH = "pergunta_rh"
     RESPOSTA_RH = "resposta_rh"
     ACESSOS_CALCULADOS = "acessos_calculados"
+    ACESSOS_ENCONTRADOS = "acessos_encontrados"
     APROVACAO_SOLICITADA = "aprovacao_solicitada"
     DECISAO_GESTOR = "decisao_gestor"
     CHAMADA_SISTEMA = "chamada_sistema"
