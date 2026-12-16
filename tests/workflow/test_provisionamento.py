@@ -8,7 +8,6 @@ import pytest
 from esteira.app import criar_runner
 from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.persistencia import RepositorioPedidos, preparar_banco
-from esteira.workflow.entendimento import MOTIVO_PROVISORIO_F07
 from esteira.workflow.executor import ServicoPedidos
 from tests.conftest import LlmFalso, NimbusFalso, montar_workflow
 
@@ -239,11 +238,13 @@ async def test_trilha_tem_calculo_aprovacao_decisao_e_chamadas(montar, nimbus, g
     assert all(c["resultado"] for c in concluidos)
 
 
-async def test_desligamento_continua_no_fim_provisorio_sem_escrita(montar, nimbus, gravador):
+async def test_desligamento_segue_para_a_revogacao(montar, nimbus, gravador):
     marcos = _pedido("Marcos Vieira", None, None, None, tipo="desligamento")
+    nimbus.semear("marcos.vieira@nimbus.dev", ["pagamentos"], ["geral"], ["leitura-basica"])
 
     registro = await montar(marcos, nimbus).executar_pedido("p1", "Desligar o Marcos Vieira")
 
-    assert registro.situacao == "falhou"
-    assert _etapas(gravador, "pedido_falhou") == [{"motivo": MOTIVO_PROVISORIO_F07}]
-    assert nimbus.registro == []
+    assert registro.situacao == "concluido"
+    assert registro.acessos["criados"] == []
+    assert len(registro.acessos["revogados"]) == 4
+    assert all(c["metodo"] == "DELETE" for c in nimbus.escritas())

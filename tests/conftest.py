@@ -25,6 +25,7 @@ from esteira.config import Config
 from esteira.diretorio import ClienteDiretorio, DiretorioIndisponivel
 from esteira.politica import carregar_politica
 from esteira.sistemas import PoliticaRetentativa, Sistemas
+from esteira.workflow.desligamento import DependenciasDesligamento
 from esteira.workflow.entendimento import DependenciasEntendimento
 from esteira.workflow.grafo import criar_workflow
 from esteira.workflow.provisionamento import DependenciasProvisionamento
@@ -282,20 +283,21 @@ CARLA_JSON = (
 )
 
 
-def montar_workflow(config: Config, *respostas, llm=None, diretorio=None, nimbus=None):
+def montar_workflow(
+    config: Config, *respostas, llm=None, diretorio=None, nimbus=None, max_tentativas=30
+):
     """Grafo real com `LlmFalso` (respostas na ordem), `DiretorioFalso` e `NimbusFalso`."""
     gravador = GravadorTrilha(config.caminho_banco)
+    sistemas = sistemas_sobre(nimbus if nimbus is not None else NimbusFalso(), max_tentativas)
+    politica = carregar_politica()
     return criar_workflow(
         DependenciasEntendimento(
             gravador=gravador,
             abrir_diretorio=diretorio or DiretorioFalso(),
             extrator=criar_extrator(llm or LlmFalso(list(respostas))),
         ),
-        DependenciasProvisionamento(
-            gravador=gravador,
-            sistemas=sistemas_sobre(nimbus if nimbus is not None else NimbusFalso()),
-            politica=carregar_politica(),
-        ),
+        DependenciasProvisionamento(gravador=gravador, sistemas=sistemas, politica=politica),
+        DependenciasDesligamento(gravador=gravador, sistemas=sistemas, politica=politica),
     )
 
 

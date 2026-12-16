@@ -21,6 +21,7 @@ from esteira.diretorio import abrir_diretorio
 from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
 from esteira.politica import Politica, carregar_politica
 from esteira.sistemas import Sistemas
+from esteira.workflow.desligamento import DependenciasDesligamento
 from esteira.workflow.entendimento import DependenciasEntendimento
 from esteira.workflow.executor import ServicoPedidos
 from esteira.workflow.grafo import criar_app_adk, criar_workflow
@@ -39,7 +40,7 @@ def criar_workflow_real(
     config: Config, gravador: GravadorTrilha, sistemas: Sistemas, politica: Politica
 ) -> Workflow:
     """Grafo com o diretório pelo MCP, o extrator no modelo de `MODELO_AGENTE` e os
-    quatro sistemas da Nimbus."""
+    quatro sistemas da Nimbus, compartilhados pela admissão e pelo desligamento."""
     aplicar_credenciais_gemini(config)
     return criar_workflow(
         DependenciasEntendimento(
@@ -48,6 +49,7 @@ def criar_workflow_real(
             extrator=criar_extrator(config.modelo_agente),
         ),
         DependenciasProvisionamento(gravador=gravador, sistemas=sistemas, politica=politica),
+        DependenciasDesligamento(gravador=gravador, sistemas=sistemas, politica=politica),
     )
 
 
