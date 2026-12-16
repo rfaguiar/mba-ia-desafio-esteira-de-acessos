@@ -67,3 +67,11 @@ Onde ficam as garantias (trechos para o README):
 ## Pendências para o avaliador
 
 - O passo 7 foi exercitado encerrando o processo da API (`taskkill`), e não com Ctrl+C. O contrato aceita as duas formas.
+
+## Situação final
+
+- Avaliação: clean (19/19 itens, 16/16 ACs e 8 quality gates), em `eval-report-2026-12-16T13-36-14Z.md`, sem ciclos de correção.
+- PR: [#10](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/10), com merge na `main` do fork (commit `a79f9ba`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.
+- Próxima feature da onda 4: F07 (Workflow de desligamento), que troca o fim provisório do desligamento (`MOTIVO_PROVISORIO_F07`) pelos ramos de revogação e deve gravar a trilha com `registrar_async`.
