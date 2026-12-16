@@ -1,0 +1,106 @@
+"""Funções puras da revogação do desligamento (F07)."""
+
+from esteira.sistemas import Desfecho
+from esteira.workflow.revogacao import papeis_revogados, revogados_do_ramo
+
+UNIAO_TIMES = ["pagamentos", "risco", "plataforma", "infraestrutura", "dados"]
+
+
+def _d(sistema, recurso, resultado="removido", motivo=None):
+    return Desfecho(sistema, recurso, resultado, (), motivo)
+
+
+def _a(sistema, recurso):
+    return {"sistema": sistema, "recurso": recurso}
+
+
+def test_revogados_do_ramo_lista_so_o_que_a_pessoa_tinha():
+    desfechos = {t: _d("github", t) for t in UNIAO_TIMES}
+
+    revogados, falhas = revogados_do_ramo("github", ["pagamentos"], desfechos)
+
+    assert revogados == [_a("github", "pagamentos")]
+    assert falhas == []
+
+
+def test_revogados_do_ramo_nao_encontrado_conta_como_revogado():
+    desfechos = {"b@nimbus.dev": _d("email", "b@nimbus.dev", "nao_encontrado")}
+
+    revogados, falhas = revogados_do_ramo("email", ["b@nimbus.dev"], desfechos)
+
+    assert revogados == [_a("email", "b@nimbus.dev")]
+    assert falhas == []
+
+
+def test_revogados_do_ramo_remocao_falha_vai_para_falhas_e_nao_para_revogados():
+    desfechos = {
+        "geral": _d("chat", "geral"),
+        "avisos": _d("chat", "avisos", "falhou", "limite de tentativas"),
+        "risco": _d("chat", "risco"),
+    }
+
+    revogados, falhas = revogados_do_ramo("chat", ["geral", "avisos"], desfechos)
+
+    assert revogados == [_a("chat", "geral")]
+    assert falhas == [{"sistema": "chat", "recurso": "avisos", "motivo": "limite de tentativas"}]
+
+
+def test_revogados_do_ramo_segue_a_ordem_da_consulta():
+    desfechos = {t: _d("github", t) for t in UNIAO_TIMES}
+
+    revogados, _ = revogados_do_ramo("github", ["risco", "pagamentos"], desfechos)
+
+    assert revogados == [_a("github", "risco"), _a("github", "pagamentos")]
+
+
+def test_revogados_do_ramo_falha_em_item_que_a_pessoa_nao_tinha_ainda_e_falha():
+    desfechos = {"pagamentos": _d("github", "pagamentos"), "risco": _d("github", "risco", "falhou")}
+
+    revogados, falhas = revogados_do_ramo("github", ["pagamentos"], desfechos)
+
+    assert revogados == [_a("github", "pagamentos")]
+    assert falhas == [{"sistema": "github", "recurso": "risco", "motivo": "falhou"}]
+
+
+def test_revogados_do_ramo_item_encontrado_sem_desfecho_e_falha():
+    revogados, falhas = revogados_do_ramo("chat", ["geral"], {})
+
+    assert revogados == []
+    assert falhas == [{"sistema": "chat", "recurso": "geral", "motivo": "sem desfecho"}]
+
+
+def _atr(id_, papel):
+    return {"id": id_, "email": "m@nimbus.dev", "papel": papel}
+
+
+def test_papeis_revogados_sem_repetir_quando_ha_duas_atribuicoes_do_mesmo_papel():
+    atribuicoes = [_atr("n1", "leitura-basica"), _atr("n2", "deploy-homolog")]
+    atribuicoes.append(_atr("n3", "leitura-basica"))
+    desfechos = {a["id"]: _d("nuvem", a["id"]) for a in atribuicoes}
+
+    revogados, falhas = papeis_revogados(atribuicoes, desfechos)
+
+    assert revogados == [_a("nuvem", "leitura-basica"), _a("nuvem", "deploy-homolog")]
+    assert falhas == []
+
+
+def test_papeis_revogados_404_entre_listar_e_remover_e_revogado():
+    atribuicoes = [_atr("n1", "deploy-producao")]
+
+    revogados, falhas = papeis_revogados(atribuicoes, {"n1": _d("nuvem", "n1", "nao_encontrado")})
+
+    assert revogados == [_a("nuvem", "deploy-producao")]
+    assert falhas == []
+
+
+def test_papeis_revogados_papel_com_uma_atribuicao_que_falhou_nao_e_revogado():
+    atribuicoes = [_atr("n1", "leitura-basica"), _atr("n2", "leitura-basica")]
+    desfechos = {
+        "n1": _d("nuvem", "n1"),
+        "n2": _d("nuvem", "n2", "falhou", "limite de tentativas"),
+    }
+
+    revogados, falhas = papeis_revogados(atribuicoes, desfechos)
+
+    assert revogados == []
+    assert falhas == [{"sistema": "nuvem", "recurso": "n2", "motivo": "limite de tentativas"}]
