@@ -4,12 +4,17 @@ import asyncio.proactor_events
 import asyncio.selector_events
 import ipaddress
 import socket
+import unicodedata
+from contextlib import asynccontextmanager
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from mcp.types import CallToolResult
 
 from esteira.app import criar_api
 from esteira.config import Config
+from esteira.diretorio import ClienteDiretorio, DiretorioIndisponivel
 
 VARIAVEIS = (
     "GOOGLE_API_KEY",
@@ -105,3 +110,102 @@ def cliente(config_teste):
     """API completa (lifespan incluído) sobre o banco de `config_teste`."""
     with TestClient(criar_api(config_teste)) as cliente:
         yield cliente
+
+
+# --- diretório falso: dados escritos aqui, nunca lidos de dados/ ---
+
+
+def _sem_acento(texto: str) -> str:
+    decomposto = unicodedata.normalize("NFKD", texto.strip().casefold())
+    return "".join(c for c in decomposto if not unicodedata.combining(c))
+
+
+def _time(id_: str, nome: str, gestor: str) -> dict[str, Any]:
+    email = ".".join(_sem_acento(gestor).split()) + "@nimbus.dev"
+    return {"id": id_, "nome": nome, "gestor": {"id": f"g-{id_}", "nome": gestor, "email": email}}
+
+
+TIMES_TESTE = [
+    _time("pagamentos", "Pagamentos", "Ana Prado"),
+    _time("risco", "Risco", "Otávio Lins"),
+    _time("plataforma", "Plataforma", "Bruno Reis"),
+    _time("dados", "Dados", "Lia Torres"),
+]
+CARGOS_TESTE = [
+    {"id": "engenheiro-de-software", "nome": "Engenheiro de software"},
+    {"id": "engenheiro-de-dados", "nome": "Engenheiro de dados"},
+    {"id": "analista-de-produto", "nome": "Analista de produto"},
+]
+NIVEIS_TESTE = ["junior", "pleno", "senior"]
+COLABORADORES_TESTE = [
+    {
+        "id": "c1",
+        "nome": "Marcos Vieira",
+        "email": "marcos.vieira@nimbus.dev",
+        "time": "pagamentos",
+        "cargo": "engenheiro-de-software",
+        "nivel": "senior",
+        "situacao": "ativo",
+    },
+]
+
+
+class SessaoMcpFalsa:
+    """Imita as quatro ferramentas do `nimbus-diretorio` sobre os dados de teste."""
+
+    def __init__(self, falhar: bool = False):
+        self.falhar = falhar
+        self.chamadas: list[tuple[str, dict[str, Any]]] = []
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None):
+        argumentos = arguments or {}
+        self.chamadas.append((name, argumentos))
+        if self.falhar:
+            raise ConnectionError("diretório fora do ar (simulado)")
+        return CallToolResult(content=[], structuredContent=self._responder(name, argumentos))
+
+    def _responder(self, nome: str, argumentos: dict[str, Any]) -> dict[str, Any]:
+        if nome == "listar_times":
+            return {"times": TIMES_TESTE}
+        if nome == "listar_cargos":
+            return {"cargos": CARGOS_TESTE, "niveis": NIVEIS_TESTE}
+        if nome == "consultar_time":
+            procurado = _sem_acento(argumentos["nome_ou_id"])
+            for time in TIMES_TESTE:
+                if procurado in (_sem_acento(time["id"]), _sem_acento(time["nome"])):
+                    return {"encontrado": True, **time}
+            return {"encontrado": False}
+        if nome == "consultar_colaborador":
+            procurado = _sem_acento(argumentos["nome_ou_email"])
+            for pessoa in COLABORADORES_TESTE:
+                if procurado in (_sem_acento(pessoa["email"]), _sem_acento(pessoa["nome"])):
+                    return {"encontrado": True, **pessoa}
+            return {"encontrado": False}
+        raise AssertionError(f"ferramenta desconhecida: {nome}")
+
+
+class DiretorioFalso:
+    """Fábrica no formato de `abrir_diretorio`, com o cliente real sobre a sessão falsa."""
+
+    def __init__(self, falhar: bool = False):
+        self.sessao = SessaoMcpFalsa(falhar)
+        self.aberturas = 0
+
+    def cliente(self, ao_consultar=None) -> ClienteDiretorio:
+        return ClienteDiretorio(self.sessao, ao_consultar)
+
+    @asynccontextmanager
+    async def __call__(self, ao_consultar=None):
+        self.aberturas += 1
+        if self.sessao.falhar:
+            raise DiretorioIndisponivel("ConnectError: diretório fora do ar (simulado)")
+        yield self.cliente(ao_consultar)
+
+    @property
+    def chamadas(self) -> list[tuple[str, dict[str, Any]]]:
+        return self.sessao.chamadas
+
+
+@pytest.fixture
+def diretorio_falso() -> DiretorioFalso:
+    return DiretorioFalso()
