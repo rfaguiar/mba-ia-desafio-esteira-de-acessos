@@ -464,40 +464,40 @@ graph TD
 Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de aceite do `DESAFIO.md`; o passo de origem está no próprio texto. Os demais detalham o comportamento de cada feature, com o passo do fluxo do avaliador entre parênteses quando houver.
 
 ### F01. Fundação da API e do runtime ADK
-- [ ] **[DESAFIO]** `uv sync` instala o projeto sem erro, com a versão exata do ADK fixada, na série 2 e igual ou superior à 2.2.0 (passos 1 e 12).
-- [ ] **[DESAFIO]** Nenhuma chave de API está versionada, o `.env` não está no repositório e o `.env.example` lista as variáveis (passo 12).
-- [ ] A API responde em `http://localhost:8000` depois do comando de subida, com os serviços da Nimbus no ar (passo 1).
-- [ ] `GET /pedidos/{id}`, `GET /pedidos/{id}/trilha` e `POST /pedidos/{id}/respostas` com um id inexistente respondem `404` com corpo JSON.
-- [ ] `POST /pedidos` responde `201` com exatamente os campos `pedido_id`, `situacao`, `pendencia`, `pedido` e `acessos`; `acessos` tem `criados` e `revogados`.
-- [ ] `POST /pedidos` sem o campo `texto` responde `422` e não cria pedido.
-- [ ] Um pedido criado antes de parar a API com Ctrl+C continua consultável por `GET /pedidos/{id}` depois de subir de novo.
-- [ ] Nenhum arquivo do pacote da solução importa `nimbus` (busca por `import nimbus` e `from nimbus` vazia) (passo 12).
-- [ ] Subir a API sem `GOOGLE_API_KEY` falha com mensagem que cita a variável ausente.
+- [x] **[DESAFIO]** `uv sync` instala o projeto sem erro, com a versão exata do ADK fixada, na série 2 e igual ou superior à 2.2.0 (passos 1 e 12).
+- [x] **[DESAFIO]** Nenhuma chave de API está versionada, o `.env` não está no repositório e o `.env.example` lista as variáveis (passo 12).
+- [x] A API responde em `http://localhost:8000` depois do comando de subida, com os serviços da Nimbus no ar (passo 1).
+- [x] `GET /pedidos/{id}`, `GET /pedidos/{id}/trilha` e `POST /pedidos/{id}/respostas` com um id inexistente respondem `404` com corpo JSON.
+- [x] `POST /pedidos` responde `201` com exatamente os campos `pedido_id`, `situacao`, `pendencia`, `pedido` e `acessos`; `acessos` tem `criados` e `revogados`.
+- [x] `POST /pedidos` sem o campo `texto` responde `422` e não cria pedido.
+- [x] Um pedido criado antes de parar a API com Ctrl+C continua consultável por `GET /pedidos/{id}` depois de subir de novo.
+- [x] Nenhum arquivo do pacote da solução importa `nimbus` (busca por `import nimbus` e `from nimbus` vazia) (passo 12).
+- [x] Subir a API sem `GOOGLE_API_KEY` falha com mensagem que cita a variável ausente.
 
 ### F02. Política de acessos e regra de e-mail
-- [ ] **[DESAFIO]** A lista de acessos é calculada em código a partir de `dados/politica.json`, sem importar nada de `nimbus/` (passo 12).
-- [ ] Para `risco` e `pleno`, o cálculo devolve: GitHub `risco`; canais `geral`, `avisos`, `risco`; nuvem `leitura-basica`, `risco-leitura`, `deploy-homolog`; nenhum sensível.
-- [ ] Para `plataforma` e `senior`, os sensíveis são exatamente GitHub `infraestrutura` e nuvem `deploy-producao`, e os não sensíveis incluem `deploy-homolog` e `infra-leitura`.
-- [ ] Para `pagamentos` e `junior`, a nuvem traz só `leitura-basica` e `pagamentos-leitura`.
-- [ ] Nenhuma lista calculada contém itens repetidos.
-- [ ] `Carla Mendes` → `carla.mendes@nimbus.dev`; `José da Silva Souza` → `jose.souza@nimbus.dev`; `Ana Côrtes` → `ana.cortes@nimbus.dev`.
-- [ ] A união da política para o desligamento contém os times do GitHub `pagamentos`, `risco`, `plataforma`, `infraestrutura`, `dados` e os canais `geral`, `avisos`, `pagamentos`, `risco`, `plataforma`, `dados`.
-- [ ] O código da feature não lê `dados/diretorio.json` (busca no código vazia).
+- [x] **[DESAFIO]** A lista de acessos é calculada em código a partir de `dados/politica.json`, sem importar nada de `nimbus/` (passo 12).
+- [x] Para `risco` e `pleno`, o cálculo devolve: GitHub `risco`; canais `geral`, `avisos`, `risco`; nuvem `leitura-basica`, `risco-leitura`, `deploy-homolog`; nenhum sensível.
+- [x] Para `plataforma` e `senior`, os sensíveis são exatamente GitHub `infraestrutura` e nuvem `deploy-producao`, e os não sensíveis incluem `deploy-homolog` e `infra-leitura`.
+- [x] Para `pagamentos` e `junior`, a nuvem traz só `leitura-basica` e `pagamentos-leitura`.
+- [x] Nenhuma lista calculada contém itens repetidos.
+- [x] `Carla Mendes` → `carla.mendes@nimbus.dev`; `José da Silva Souza` → `jose.souza@nimbus.dev`; `Ana Côrtes` → `ana.cortes@nimbus.dev`.
+- [x] A união da política para o desligamento contém os times do GitHub `pagamentos`, `risco`, `plataforma`, `infraestrutura`, `dados` e os canais `geral`, `avisos`, `pagamentos`, `risco`, `plataforma`, `dados`.
+- [x] O código da feature não lê `dados/diretorio.json` (busca no código vazia).
 
 ### F03. Clientes idempotentes dos quatro sistemas
-- [ ] Com o chat `indisponivel` por 3 chamadas, adicionar a pessoa a um canal conclui, e `GET /admin/estado` mostra 1 registro nesse canal.
-- [ ] Com a nuvem `grava_e_falha` por 1 chamada, atribuir um papel conclui, `GET /admin/estado` mostra 1 atribuição desse papel e nenhuma chamada do registro tem efeito `duplicado`.
-- [ ] Criar a mesma conta de e-mail 2 vezes conclui as duas com sucesso, e a segunda aparece no registro como `ja_existia`.
-- [ ] Repetir a mesma inclusão no chat com a mesma `Idempotency-Key` não gera efeito `duplicado`.
-- [ ] Com o e-mail `indisponivel` por 2 chamadas, remover a conta conclui, e a conta não aparece mais em `GET /email/contas`.
-- [ ] Revogar uma atribuição de nuvem que já não existe conclui com sucesso (`404` tratado como revogado).
-- [ ] Cada tentativa, inclusive `503` e `504`, aparece no registro de tentativas devolvido pela operação, com status e horários.
+- [x] Com o chat `indisponivel` por 3 chamadas, adicionar a pessoa a um canal conclui, e `GET /admin/estado` mostra 1 registro nesse canal.
+- [x] Com a nuvem `grava_e_falha` por 1 chamada, atribuir um papel conclui, `GET /admin/estado` mostra 1 atribuição desse papel e nenhuma chamada do registro tem efeito `duplicado`.
+- [x] Criar a mesma conta de e-mail 2 vezes conclui as duas com sucesso, e a segunda aparece no registro como `ja_existia`.
+- [x] Repetir a mesma inclusão no chat com a mesma `Idempotency-Key` não gera efeito `duplicado`.
+- [x] Com o e-mail `indisponivel` por 2 chamadas, remover a conta conclui, e a conta não aparece mais em `GET /email/contas`.
+- [x] Revogar uma atribuição de nuvem que já não existe conclui com sucesso (`404` tratado como revogado).
+- [x] Cada tentativa, inclusive `503` e `504`, aparece no registro de tentativas devolvido pela operação, com status e horários.
 
 ### F04. Trilha de auditoria
-- [ ] **[DESAFIO]** A trilha continua disponível depois do reinício da API (passos 7 e 11).
-- [ ] `GET /pedidos/{id}/trilha` responde `200` com uma lista em ordem cronológica, em que cada item tem `horario`, `etapa` e `detalhe`.
-- [ ] O primeiro item da trilha de qualquer pedido é `pedido_recebido`, com o texto original.
-- [ ] `GET /pedidos/{id}/trilha` de um pedido inexistente responde `404`.
+- [x] **[DESAFIO]** A trilha continua disponível depois do reinício da API (passos 7 e 11).
+- [x] `GET /pedidos/{id}/trilha` responde `200` com uma lista em ordem cronológica, em que cada item tem `horario`, `etapa` e `detalhe`.
+- [x] O primeiro item da trilha de qualquer pedido é `pedido_recebido`, com o texto original.
+- [x] `GET /pedidos/{id}/trilha` de um pedido inexistente responde `404`.
 
 ### F05. Agente extrator e conferência no diretório
 - [ ] **[DESAFIO]** Um pedido sem o time gera pendência ao RH e nada é criado até a resposta (passo 3).
@@ -548,7 +548,7 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 ### Cross-Feature Integration
 - [ ] A configuração da F01 é a usada pelos clientes da F03 e pelo agente da F05: alterar `NIMBUS_SISTEMAS_URL`, `NIMBUS_DIRETORIO_URL` ou `MODELO_AGENTE` no `.env` muda o destino das chamadas e o modelo, sem alterar código.
 - [ ] O pedido é executado pelo Runner do ADK com sessões persistentes da F01: depois de um reinício da API, a sessão do pedido pendente da F05 continua no SQLite de `var/`.
-- [ ] O registro persistente do pedido (F01) recebe as entradas da trilha (F04): cada item de `GET /pedidos/{id}/trilha` pertence ao `pedido_id` consultado.
+- [x] O registro persistente do pedido (F01) recebe as entradas da trilha (F04): cada item de `GET /pedidos/{id}/trilha` pertence ao `pedido_id` consultado.
 - [ ] O pedido extraído pela F05 é gravado no registro do pedido (F01) e aparece em `GET /pedidos/{id}` no campo `pedido`, inclusive depois de um reinício.
 - [ ] As perguntas e respostas da F05 aparecem na trilha (F04) como `pergunta_rh` e `resposta_rh`.
 - [ ] O time e o nível validados pela F05 são os usados pela F02 no cálculo da F06: a etapa `acessos_calculados` da trilha corresponde exatamente à política para o time e o nível de `pedido`.

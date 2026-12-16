@@ -54,3 +54,10 @@ diretório e `dados/ nimbus/ testes/` sem diferença em relação a `origin/main
 - Testes extras, além dos listados na spec: `test_modelos.py`, consulta que falha no meio da
   reconciliação, limite configurável, `consultar_com_retentativa`, revogação com id ainda presente
   depois do `504` e `de_config` com `transport` e com política própria.
+
+## Situação final
+
+- Avaliação: clean (17/17 itens, 7/7 ACs, também depois da merge da main), em `eval-report-2026-12-16T00-02-53Z.md`.
+- PR: [#5](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/5), com merge na `main` do fork (commit `22020f4`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.

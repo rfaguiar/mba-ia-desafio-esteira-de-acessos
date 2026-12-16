@@ -40,3 +40,10 @@ Branch: `feature/F04-trilha-de-auditoria`. Nenhuma dependência nova. Assinatura
 ## Pendências para o avaliador
 
 - Nenhuma. O item E2E-REINICIO-01 pede Ctrl+C; no smoke, o processo foi encerrado com `Stop-Process`, um encerramento mais brusco que o Ctrl+C.
+
+## Situação final
+
+- Avaliação: clean (10/10 itens, 5/5 ACs, também depois da merge da main), em `eval-report-2026-12-16T11-03-32Z.md`.
+- PR: [#6](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/6), com merge na `main` do fork (commit `75a8b16`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.
