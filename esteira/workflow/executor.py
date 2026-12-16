@@ -27,21 +27,27 @@ class PendenciaInexistente(Exception):
     """O id informado não é a pendência aberta do pedido."""
 
 
-def _pendencia_da_pausa(evento: Event) -> dict[str, Any] | None:
-    """Converte a chamada `adk_request_input` do evento na pendência do contrato."""
+def _pendencia_da_pausa(evento: Event) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Converte a chamada `adk_request_input` do evento na pendência do contrato.
+
+    Devolve também o pedido parcial que o nó pôs no `payload["pedido"]`, que vai
+    para o campo `pedido` do registro e não para a pendência.
+    """
     for chamada in evento.get_function_calls():
         if chamada.name != NOME_PAUSA:
             continue
         argumentos = chamada.args or {}
         payload = argumentos.get("payload")
-        extras = payload if isinstance(payload, dict) else {}
-        return {
+        extras = dict(payload) if isinstance(payload, dict) else {}
+        pedido_parcial = extras.pop("pedido", None)
+        pendencia = {
             "tipo": "dado_faltante",
             **extras,
             "id": chamada.id,
             "mensagem": argumentos.get("message") or "",
         }
-    return None
+        return pendencia, pedido_parcial
+    return None, None
 
 
 class ServicoPedidos:
@@ -57,30 +63,42 @@ class ServicoPedidos:
             await self.runner.session_service.create_session(
                 app_name=self.runner.app_name, user_id=USUARIO_RH, session_id=pedido_id
             )
-            mensagem = types.Content(role="user", parts=[types.Part(text=texto)])
-            pendencia, saida = await self._rodar(pedido_id, mensagem)
+        except Exception as erro:
+            return self._falhar(pedido_id, f"{type(erro).__name__}: {erro}")
+        mensagem = types.Content(role="user", parts=[types.Part(text=texto)])
+        return await self._processar(pedido_id, mensagem)
+
+    async def _processar(self, pedido_id: str, mensagem: types.Content) -> RegistroPedido:
+        """Roda o workflow até pausar ou terminar e grava o resultado no registro."""
+        try:
+            pendencia, pedido_parcial, saida = await self._rodar(pedido_id, mensagem)
         except Exception as erro:
             return self._falhar(pedido_id, f"{type(erro).__name__}: {erro}")
         if pendencia is not None:
             self.repositorio.atualizar(
-                pedido_id, situacao="aguardando_resposta", pendencia=pendencia
+                pedido_id,
+                situacao="aguardando_resposta",
+                pendencia=pendencia,
+                pedido=pedido_parcial,
             )
             return self.consultar(pedido_id)
         return self._concluir(pedido_id, saida)
 
     async def _rodar(
         self, pedido_id: str, mensagem: types.Content
-    ) -> tuple[dict[str, Any] | None, Any]:
-        """Roda o workflow e devolve a pendência aberta (se pausou) e a última saída."""
-        pendencia = None
-        saida = None
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, Any]:
+        """Roda o workflow; devolve a pendência aberta e o pedido parcial (se pausou)
+        e a última saída."""
+        pendencia = pedido_parcial = saida = None
         async for evento in self.runner.run_async(
             user_id=USUARIO_RH, session_id=pedido_id, new_message=mensagem
         ):
-            pendencia = _pendencia_da_pausa(evento) or pendencia
+            nova, parcial = _pendencia_da_pausa(evento)
+            if nova is not None:
+                pendencia, pedido_parcial = nova, parcial
             if evento.output is not None:
                 saida = evento.output
-        return pendencia, saida
+        return pendencia, pedido_parcial, saida
 
     def _concluir(self, pedido_id: str, saida: Any) -> RegistroPedido:
         if not isinstance(saida, dict) or saida.get("situacao") not in SITUACOES_FINAIS:

@@ -8,9 +8,17 @@ from google.genai import types
 
 from esteira.agente import criar_extrator
 from esteira.app import criar_runner
-from esteira.auditoria import GravadorTrilha
+from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.persistencia import RepositorioPedidos, preparar_banco
-from esteira.workflow.entendimento import DependenciasEntendimento, criar_nos
+from esteira.workflow.entendimento import (
+    MOTIVO_DIRETORIO,
+    MOTIVO_PROVISORIO_F05,
+    DependenciasEntendimento,
+    criar_nos,
+)
+from esteira.workflow.executor import ServicoPedidos
+from esteira.workflow.grafo import criar_workflow
+from tests.conftest import DiretorioFalso, LlmFalso
 
 CARLA = {
     "tipo": "admissao",
@@ -115,3 +123,137 @@ async def test_modelo_invalido_tres_vezes_falha(rodar_no, llm_falso, gravador, d
     assert llm.chamadas == 3
     assert _etapas(gravador, "pedido_extraido") == []
     assert diretorio_falso.chamadas == []
+
+
+# --- grafo completo pelo ServicoPedidos ---
+
+RODRIGO_SEM_TIME = {
+    "tipo": "admissao",
+    "pessoa": "Rodrigo Salles",
+    "time": None,
+    "cargo": "analista-de-produto",
+    "nivel": "pleno",
+}
+TEXTO_RODRIGO = "Admissão do Rodrigo Salles como analista de produto pleno, começa semana que vem."
+
+
+@pytest.fixture
+async def montar(config_teste, gravador):
+    """`montar(llm, diretorio=None)` devolve o `ServicoPedidos` com o grafo da F05."""
+    runners = []
+
+    def montar_servico(llm: LlmFalso, diretorio: DiretorioFalso | None = None):
+        dependencias = DependenciasEntendimento(
+            gravador, diretorio or DiretorioFalso(), criar_extrator(llm)
+        )
+        runner = criar_runner(
+            config_teste, criar_workflow(dependencias), plugins=[PluginTrilha(gravador)]
+        )
+        runners.append(runner)
+        return ServicoPedidos(runner, RepositorioPedidos(config_teste.caminho_banco), gravador)
+
+    yield montar_servico
+    for runner in runners:
+        await runner.close()
+
+
+def _trilha(gravador, pedido_id="p1"):
+    return gravador.listar(pedido_id)
+
+
+async def test_pedido_completo_termina_com_pedido_preenchido(montar, llm_falso, gravador):
+    servico = montar(llm_falso(_json(CARLA)))
+
+    registro = await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    assert registro.situacao == "falhou"
+    assert registro.pendencia is None
+    assert registro.pedido == CARLA
+    assert registro.acessos == {"criados": [], "revogados": []}
+    trilha = _trilha(gravador)
+    etapas = [item["etapa"] for item in trilha]
+    assert "pedido_extraido" in etapas
+    assert "pergunta_rh" not in etapas
+    assert trilha[-1] == {**trilha[-1], "etapa": "pedido_falhou"}
+    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    consultas = [item["detalhe"] for item in trilha if item["etapa"] == "consulta_diretorio"]
+    assert {c["ferramenta"] for c in consultas} >= {"listar_times", "consultar_time"}
+    assert all(set(c) == {"ferramenta", "argumentos", "resultado"} for c in consultas)
+
+
+async def test_consultas_na_trilha_iguais_as_chamadas_ao_diretorio(montar, llm_falso, gravador):
+    diretorio = DiretorioFalso()
+    servico = montar(llm_falso(_json(CARLA)), diretorio)
+
+    await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    consultas = [i for i in _trilha(gravador) if i["etapa"] == "consulta_diretorio"]
+    assert len(consultas) == len(diretorio.chamadas)
+
+
+async def test_sem_time_pausa_com_pedido_parcial(montar, llm_falso, gravador):
+    servico = montar(llm_falso(_json(RODRIGO_SEM_TIME)))
+
+    registro = await servico.executar_pedido("p1", TEXTO_RODRIGO)
+
+    assert registro.situacao == "aguardando_resposta"
+    assert registro.pendencia["id"] == "p1-dado-1"
+    assert registro.pendencia["tipo"] == "dado_faltante"
+    assert registro.pendencia["campos"] == ["time"]
+    assert "Rodrigo Salles" in registro.pendencia["mensagem"]
+    assert registro.pedido == RODRIGO_SEM_TIME
+    perguntas = [i["detalhe"] for i in _trilha(gravador) if i["etapa"] == "pergunta_rh"]
+    assert perguntas == [
+        {
+            "pendencia_id": "p1-dado-1",
+            "mensagem": registro.pendencia["mensagem"],
+            "campos": ["time"],
+        }
+    ]
+
+
+async def test_desligamento_de_colaborador_existente(montar, llm_falso):
+    extraido = {**dict.fromkeys(CARLA), "tipo": "desligamento", "pessoa": "Marcos Vieira"}
+    servico = montar(llm_falso(_json(extraido)))
+
+    registro = await servico.executar_pedido("p1", "Desligamento do Marcos Vieira")
+
+    assert registro.situacao == "falhou"
+    assert registro.pendencia is None
+    assert registro.pedido == extraido
+
+
+async def test_desligamento_de_pessoa_fora_do_diretorio_pergunta(montar, llm_falso):
+    extraido = {**dict.fromkeys(CARLA), "tipo": "desligamento", "pessoa": "Fulano da Silva"}
+    servico = montar(llm_falso(_json(extraido)))
+
+    registro = await servico.executar_pedido("p1", "Desligamento do Fulano da Silva")
+
+    assert registro.situacao == "aguardando_resposta"
+    assert registro.pendencia["campos"] == ["pessoa"]
+    assert registro.pendencia["mensagem"]
+
+
+async def test_diretorio_indisponivel_falha_sem_chamar_modelo(montar, llm_falso, gravador):
+    llm = llm_falso(_json(CARLA))
+    servico = montar(llm, DiretorioFalso(falhar=True))
+
+    registro = await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    assert registro.situacao == "falhou"
+    assert registro.pendencia is None
+    assert llm.chamadas == 0
+    trilha = _trilha(gravador)
+    assert trilha[-1]["etapa"] == "pedido_falhou"
+    assert MOTIVO_DIRETORIO in trilha[-1]["detalhe"]["motivo"]
+    assert "pedido_extraido" not in [item["etapa"] for item in trilha]
+
+
+async def test_modelo_invalido_tres_vezes_termina_em_falhou(montar, llm_falso, gravador):
+    servico = montar(llm_falso("x", "y", "z"))
+
+    registro = await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    assert registro.situacao == "falhou"
+    motivo = _trilha(gravador)[-1]["detalhe"]["motivo"]
+    assert "após 3 tentativas" in motivo

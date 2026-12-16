@@ -100,7 +100,13 @@ def test_post_pedidos_201_cinco_campos(cliente):
     assert set(corpo) == CINCO_CAMPOS
     assert corpo["situacao"] == "falhou"
     assert corpo["pendencia"] is None
-    assert set(corpo["pedido"]) == {"tipo", "pessoa", "time", "cargo", "nivel"}
+    assert corpo["pedido"] == {
+        "tipo": "admissao",
+        "pessoa": "Carla Mendes",
+        "time": "risco",
+        "cargo": "engenheiro-de-software",
+        "nivel": "pleno",
+    }
     assert corpo["acessos"] == {"criados": [], "revogados": []}
 
 
@@ -179,7 +185,7 @@ def test_trilha_lista_etapas(cliente):
     etapas = [item["etapa"] for item in trilha]
     no_executado = etapas.index("no_executado")
     assert no_executado > 0
-    assert "no_provisorio" in trilha[no_executado]["detalhe"]["no"]
+    assert "preparar_extracao" in trilha[no_executado]["detalhe"]["no"]
 
 
 def test_responder_sem_pendencia_409(cliente):

@@ -15,9 +15,13 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 from mcp.types import CallToolResult
 
+from esteira.agente import criar_extrator
 from esteira.app import criar_api
+from esteira.auditoria import GravadorTrilha
 from esteira.config import Config
 from esteira.diretorio import ClienteDiretorio, DiretorioIndisponivel
+from esteira.workflow.entendimento import DependenciasEntendimento
+from esteira.workflow.grafo import criar_workflow
 
 VARIAVEIS = (
     "GOOGLE_API_KEY",
@@ -110,8 +114,12 @@ def config_teste(tmp_path):
 
 @pytest.fixture
 def cliente(config_teste):
-    """API completa (lifespan incluído) sobre o banco de `config_teste`."""
-    with TestClient(criar_api(config_teste)) as cliente:
+    """API completa (lifespan incluído) com o grafo da F05 sobre modelo e diretório falsos.
+
+    O modelo falso devolve o pedido completo da Carla em toda chamada.
+    """
+    workflow = montar_workflow(config_teste, *[CARLA_JSON] * 30)
+    with TestClient(criar_api(config_teste, workflow)) as cliente:
         yield cliente
 
 
@@ -258,3 +266,22 @@ class LlmFalso(BaseLlm):
 def llm_falso():
     """Fábrica: `llm_falso(resposta1, resposta2, ...)` devolve um `LlmFalso`."""
     return lambda *respostas: LlmFalso(list(respostas))
+
+
+# --- grafo da F05 montado com os falsos ---
+
+CARLA_JSON = (
+    '{"tipo": "admissao", "pessoa": "Carla Mendes", "time": "risco",'
+    ' "cargo": "engenheiro-de-software", "nivel": "pleno"}'
+)
+
+
+def montar_workflow(config: Config, *respostas, llm=None, diretorio=None):
+    """Grafo real da F05 com `LlmFalso` (respostas na ordem) e `DiretorioFalso`."""
+    return criar_workflow(
+        DependenciasEntendimento(
+            gravador=GravadorTrilha(config.caminho_banco),
+            abrir_diretorio=diretorio or DiretorioFalso(),
+            extrator=criar_extrator(llm or LlmFalso(list(respostas))),
+        )
+    )
