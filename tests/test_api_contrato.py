@@ -68,7 +68,11 @@ def _app_que_lanca(erro):
     [
         (PedidoNaoEncontrado("p"), 404, "pedido não encontrado"),
         (PendenciaInexistente("x"), 409, "não existe pendência com esse id nesse pedido"),
-        (RespostaInvalida("x"), 422, 'resposta inválida: informe {"texto": "..."}'),
+        (
+            RespostaInvalida("x"),
+            422,
+            'resposta inválida: informe {"texto": "..."} ou {"aprovado": true|false}',
+        ),
         (RuntimeError("inesperado"), 500, "erro interno"),
     ],
 )

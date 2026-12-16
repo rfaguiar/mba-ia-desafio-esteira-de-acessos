@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 DETALHE_404 = "pedido não encontrado"
 DETALHE_409 = "não existe pendência com esse id nesse pedido"
-DETALHE_422 = 'resposta inválida: informe {"texto": "..."}'
+DETALHE_422 = 'resposta inválida: informe {"texto": "..."} ou {"aprovado": true|false}'
 DETALHE_500 = "erro interno"
 
 
