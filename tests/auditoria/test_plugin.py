@@ -6,9 +6,12 @@ from google.adk.events import Event
 from google.adk.events.event import NodeInfo
 from google.adk.plugins.base_plugin import BasePlugin
 
+from esteira.app import criar_runner
 from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.auditoria.plugin import resumir
 from esteira.persistencia import RepositorioPedidos, preparar_banco
+from esteira.workflow.executor import ServicoPedidos
+from esteira.workflow.grafo import criar_app_adk
 
 
 @pytest.fixture
@@ -127,3 +130,30 @@ async def test_erro_dentro_do_callback_nao_propaga(plugin, caplog):
 
     assert resultado is None
     assert any(r.name == "esteira.auditoria" for r in caplog.records)
+
+
+# --- plugin registrado no App, com Runner real e o nó provisório ---
+
+
+def test_app_adk_registra_plugins(plugin):
+    app = criar_app_adk(plugins=[plugin])
+
+    assert app.plugins == [plugin]
+
+
+async def test_plugin_com_runner_real_registra_no_provisorio(config_teste):
+    preparar_banco(config_teste.caminho_banco)
+    gravador = GravadorTrilha(config_teste.caminho_banco)
+    runner = criar_runner(config_teste, plugins=[PluginTrilha(gravador)])
+    servico = ServicoPedidos(runner, RepositorioPedidos(config_teste.caminho_banco), gravador)
+    try:
+        await servico.executar_pedido("p1", "Admissão da Carla")
+    finally:
+        await runner.close()
+
+    trilha = gravador.listar("p1")
+    etapas = [item["etapa"] for item in trilha]
+    assert etapas[0] == "pedido_recebido"
+    assert etapas[-1] == "pedido_falhou"
+    nos = [item["detalhe"]["no"] for item in trilha if item["etapa"] == "no_executado"]
+    assert any("no_provisorio" in no for no in nos)
