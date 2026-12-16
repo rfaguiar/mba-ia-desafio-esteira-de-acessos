@@ -500,15 +500,15 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [x] `GET /pedidos/{id}/trilha` de um pedido inexistente responde `404`.
 
 ### F05. Agente extrator e conferência no diretório
-- [ ] **[DESAFIO]** Um pedido sem o time gera pendência ao RH e nada é criado até a resposta (passo 3).
-- [ ] **[DESAFIO]** Um time que não existe no diretório gera nova pergunta em vez de chute (passo 4).
-- [ ] **[DESAFIO]** As consultas ao diretório aparecem em `var/diretorio-consultas.log` (passo 11).
-- [ ] **[DESAFIO]** O diretório é consultado pelo MCP, e não pela leitura direta do arquivo (passo 12).
-- [ ] `Admissão do Rodrigo Salles como analista de produto pleno, começa semana que vem.` resulta em `situacao: aguardando_resposta` e pendência `dado_faltante`, com `pedido.cargo = analista-de-produto`, `pedido.nivel = pleno` e `pedido.time = null`; `GET /admin/estado?email=rodrigo.salles@nimbus.dev` não traz nenhum acesso (passo 3).
-- [ ] Responder `É do time Jurídico` mantém `aguardando_resposta`, com uma nova pendência `dado_faltante` de `id` diferente, e nenhuma chamada de escrita no registro dos sistemas (passo 4).
-- [ ] Responder com o `id` da pendência anterior, já substituída, responde `409`.
-- [ ] `Admissão da Carla Mendes, engenheira de software plena no time de Risco, início em 10/03.` resulta em `pedido = {tipo: admissao, pessoa: Carla Mendes, time: risco, cargo: engenheiro-de-software, nivel: pleno}` (passo 2).
-- [ ] A trilha de um pedido tem `pedido_extraido` com o pedido estruturado e, quando houve, `pergunta_rh` e `resposta_rh` com o texto recebido.
+- [x] **[DESAFIO]** Um pedido sem o time gera pendência ao RH e nada é criado até a resposta (passo 3).
+- [x] **[DESAFIO]** Um time que não existe no diretório gera nova pergunta em vez de chute (passo 4).
+- [x] **[DESAFIO]** As consultas ao diretório aparecem em `var/diretorio-consultas.log` (passo 11).
+- [x] **[DESAFIO]** O diretório é consultado pelo MCP, e não pela leitura direta do arquivo (passo 12).
+- [x] `Admissão do Rodrigo Salles como analista de produto pleno, começa semana que vem.` resulta em `situacao: aguardando_resposta` e pendência `dado_faltante`, com `pedido.cargo = analista-de-produto`, `pedido.nivel = pleno` e `pedido.time = null`; `GET /admin/estado?email=rodrigo.salles@nimbus.dev` não traz nenhum acesso (passo 3).
+- [x] Responder `É do time Jurídico` mantém `aguardando_resposta`, com uma nova pendência `dado_faltante` de `id` diferente, e nenhuma chamada de escrita no registro dos sistemas (passo 4).
+- [x] Responder com o `id` da pendência anterior, já substituída, responde `409`.
+- [x] `Admissão da Carla Mendes, engenheira de software plena no time de Risco, início em 10/03.` resulta em `pedido = {tipo: admissao, pessoa: Carla Mendes, time: risco, cargo: engenheiro-de-software, nivel: pleno}` (passo 2).
+- [x] A trilha de um pedido tem `pedido_extraido` com o pedido estruturado e, quando houve, `pergunta_rh` e `resposta_rh` com o texto recebido.
 
 ### F06. Workflow de admissão com aprovação do gestor
 - [ ] **[DESAFIO]** Um pedido completo vira pedido estruturado e conclui sem pendência (passo 2).
