@@ -16,7 +16,7 @@ from esteira.workflow.entendimento import (
     DependenciasEntendimento,
     criar_nos,
 )
-from esteira.workflow.executor import ServicoPedidos
+from esteira.workflow.executor import PendenciaInexistente, RespostaInvalida, ServicoPedidos
 from esteira.workflow.grafo import criar_workflow
 from tests.conftest import DiretorioFalso, LlmFalso
 
@@ -257,3 +257,112 @@ async def test_modelo_invalido_tres_vezes_termina_em_falhou(montar, llm_falso, g
     assert registro.situacao == "falhou"
     motivo = _trilha(gravador)[-1]["detalhe"]["motivo"]
     assert "após 3 tentativas" in motivo
+
+
+# --- retomada pela resposta do RH ---
+
+
+def _rodrigo(time):
+    return _json({**RODRIGO_SEM_TIME, "time": time})
+
+
+async def test_resposta_invalida_gera_nova_pendencia(montar, llm_falso, gravador):
+    servico = montar(llm_falso(_rodrigo(None), _rodrigo("Jurídico")))
+    await servico.executar_pedido("p1", TEXTO_RODRIGO)
+
+    registro = await servico.responder("p1", "p1-dado-1", {"texto": "É do time Jurídico"})
+
+    assert registro.situacao == "aguardando_resposta"
+    assert registro.pendencia["id"] == "p1-dado-2"
+    assert '"Jurídico" não existe' in registro.pendencia["mensagem"]
+    assert registro.pedido == RODRIGO_SEM_TIME
+    with pytest.raises(PendenciaInexistente):
+        await servico.responder("p1", "p1-dado-1", {"texto": "Dados"})
+    assert servico.consultar("p1").pendencia["id"] == "p1-dado-2"
+
+
+async def test_resposta_valida_completa_o_pedido(montar, llm_falso, gravador):
+    llm = llm_falso(_rodrigo(None), _rodrigo("dados"))
+    servico = montar(llm)
+    await servico.executar_pedido("p1", TEXTO_RODRIGO)
+
+    registro = await servico.responder("p1", "p1-dado-1", {"texto": "É do time de Dados"})
+
+    assert registro.situacao == "falhou"
+    assert registro.pendencia is None
+    assert registro.pedido == {**RODRIGO_SEM_TIME, "time": "dados"}
+    trilha = _trilha(gravador)
+    respostas = [i["detalhe"] for i in trilha if i["etapa"] == "resposta_rh"]
+    assert respostas == [{"pendencia_id": "p1-dado-1", "texto": "É do time de Dados"}]
+    etapas = [i["etapa"] for i in trilha]
+    assert etapas.index("pergunta_rh") < etapas.index("resposta_rh")
+    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    segundo_prompt = llm.prompts[1]
+    assert TEXTO_RODRIGO in segundo_prompt
+    assert "É do time de Dados" in segundo_prompt
+    assert registro.pendencia is None
+
+
+async def test_fusao_mantem_campos_quando_modelo_devolve_so_o_time(montar, llm_falso):
+    so_time = _json({**dict.fromkeys(RODRIGO_SEM_TIME), "time": "Dados"})
+    servico = montar(llm_falso(_rodrigo(None), so_time))
+    await servico.executar_pedido("p1", TEXTO_RODRIGO)
+
+    registro = await servico.responder("p1", "p1-dado-1", {"texto": "Dados"})
+
+    assert registro.pedido == {**RODRIGO_SEM_TIME, "time": "dados"}
+
+
+@pytest.mark.parametrize("resposta", [{"aprovado": True}, {"texto": ""}, {"texto": "  "}, {}])
+async def test_resposta_sem_texto_e_invalida(montar, llm_falso, gravador, resposta):
+    llm = llm_falso(_rodrigo(None))
+    servico = montar(llm)
+    antes = await servico.executar_pedido("p1", TEXTO_RODRIGO)
+    trilha_antes = _trilha(gravador)
+
+    with pytest.raises(RespostaInvalida):
+        await servico.responder("p1", "p1-dado-1", resposta)
+
+    assert servico.consultar("p1") == antes
+    assert _trilha(gravador) == trilha_antes
+    assert llm.chamadas == 1
+
+
+async def test_responder_pedido_concluido_e_409(montar, llm_falso):
+    servico = montar(llm_falso(_json(CARLA)))
+    await servico.executar_pedido("p1", TEXTO_CARLA)
+
+    with pytest.raises(PendenciaInexistente):
+        await servico.responder("p1", "p1-dado-1", {"texto": "Dados"})
+
+
+async def test_uma_chamada_ao_modelo_por_rodada(montar, llm_falso, gravador):
+    llm = llm_falso(_rodrigo(None), _rodrigo("Jurídico"), _rodrigo("dados"))
+    servico = montar(llm)
+
+    await servico.executar_pedido("p1", TEXTO_RODRIGO)
+    await servico.responder("p1", "p1-dado-1", {"texto": "É do time Jurídico"})
+    registro = await servico.responder("p1", "p1-dado-2", {"texto": "É do time de Dados"})
+
+    assert llm.chamadas == 3
+    assert registro.pedido["time"] == "dados"
+    extraidos = [i["detalhe"] for i in _trilha(gravador) if i["etapa"] == "pedido_extraido"]
+    assert [e["rodada"] for e in extraidos] == [1, 2, 3]
+    perguntas = [
+        i["detalhe"]["pendencia_id"] for i in _trilha(gravador) if i["etapa"] == "pergunta_rh"
+    ]
+    assert perguntas == ["p1-dado-1", "p1-dado-2"]
+
+
+async def test_retomada_apos_novo_runner(montar, llm_falso):
+    primeiro = montar(llm_falso(_rodrigo(None)))
+    await primeiro.executar_pedido("p1", TEXTO_RODRIGO)
+    await primeiro.runner.close()
+
+    segundo_llm = llm_falso(_rodrigo("dados"))
+    segundo = montar(segundo_llm)
+    registro = await segundo.responder("p1", "p1-dado-1", {"texto": "É do time de Dados"})
+
+    assert registro.pedido == {**RODRIGO_SEM_TIME, "time": "dados"}
+    assert registro.pendencia is None
+    assert segundo_llm.chamadas == 1
