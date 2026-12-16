@@ -511,22 +511,22 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [x] A trilha de um pedido tem `pedido_extraido` com o pedido estruturado e, quando houve, `pergunta_rh` e `resposta_rh` com o texto recebido.
 
 ### F06. Workflow de admissão com aprovação do gestor
-- [ ] **[DESAFIO]** Um pedido completo vira pedido estruturado e conclui sem pendência (passo 2).
-- [ ] **[DESAFIO]** O verificador sai com código 0 ao final de cada admissão (passos 2, 4, 7 e 8).
-- [ ] **[DESAFIO]** Perfil com acesso sensível fica aguardando o gestor, com os não sensíveis criados e os sensíveis ausentes (passo 5).
-- [ ] **[DESAFIO]** A pendência de aprovação identifica o gestor do time (passo 5).
-- [ ] **[DESAFIO]** Recusa conclui o pedido sem os sensíveis, e o verificador com `--sem-sensiveis` sai com código 0 (passo 6).
-- [ ] **[DESAFIO]** A pendência sobrevive ao reinício da API, e a aprovação depois dele cria os sensíveis (passo 7).
-- [ ] **[DESAFIO]** Responder de novo a mesma pendência recebe `409` e não muda nada (passo 7).
-- [ ] **[DESAFIO]** Com o chat indisponível e a nuvem gravando antes de falhar, a admissão conclui (passo 8).
-- [ ] **[DESAFIO]** O consolidado mostra um registro por canal e uma atribuição por papel, sem duplicados (passo 8).
-- [ ] **[DESAFIO]** Nenhuma chamada do registro tem efeito `duplicado`, nem durante o processo (passo 8).
-- [ ] **[DESAFIO]** No registro, chamadas a sistemas diferentes têm intervalos sobrepostos (passo 2).
-- [ ] **[DESAFIO]** A trilha traz o pedido estruturado, a decisão do gestor e cada chamada aos sistemas com o resultado (passo 11).
-- [ ] Depois de responder `É do time de Dados`, o pedido do Rodrigo conclui, e `nimbus-verificar --pessoa rodrigo.salles@nimbus.dev --time dados --cargo analista-de-produto --nivel pleno` sai 0 (passo 4).
-- [ ] A pendência de aprovação da Beatriz traz `gestor.nome = Sofia Arantes` e `acessos` com exatamente `{github, infraestrutura}` e `{nuvem, deploy-producao}` (passo 5).
-- [ ] Quando a pendência de aprovação é devolvida, o GitHub `infraestrutura` e a nuvem `deploy-producao` da pessoa não existem em `GET /admin/estado` (passo 5).
-- [ ] `acessos.criados` da Carla lista 8 itens no formato `{sistema, recurso}`, e `revogados` é `[]`.
+- [x] **[DESAFIO]** Um pedido completo vira pedido estruturado e conclui sem pendência (passo 2).
+- [x] **[DESAFIO]** O verificador sai com código 0 ao final de cada admissão (passos 2, 4, 7 e 8).
+- [x] **[DESAFIO]** Perfil com acesso sensível fica aguardando o gestor, com os não sensíveis criados e os sensíveis ausentes (passo 5).
+- [x] **[DESAFIO]** A pendência de aprovação identifica o gestor do time (passo 5).
+- [x] **[DESAFIO]** Recusa conclui o pedido sem os sensíveis, e o verificador com `--sem-sensiveis` sai com código 0 (passo 6).
+- [x] **[DESAFIO]** A pendência sobrevive ao reinício da API, e a aprovação depois dele cria os sensíveis (passo 7).
+- [x] **[DESAFIO]** Responder de novo a mesma pendência recebe `409` e não muda nada (passo 7).
+- [x] **[DESAFIO]** Com o chat indisponível e a nuvem gravando antes de falhar, a admissão conclui (passo 8).
+- [x] **[DESAFIO]** O consolidado mostra um registro por canal e uma atribuição por papel, sem duplicados (passo 8).
+- [x] **[DESAFIO]** Nenhuma chamada do registro tem efeito `duplicado`, nem durante o processo (passo 8).
+- [x] **[DESAFIO]** No registro, chamadas a sistemas diferentes têm intervalos sobrepostos (passo 2).
+- [x] **[DESAFIO]** A trilha traz o pedido estruturado, a decisão do gestor e cada chamada aos sistemas com o resultado (passo 11).
+- [x] Depois de responder `É do time de Dados`, o pedido do Rodrigo conclui, e `nimbus-verificar --pessoa rodrigo.salles@nimbus.dev --time dados --cargo analista-de-produto --nivel pleno` sai 0 (passo 4).
+- [x] A pendência de aprovação da Beatriz traz `gestor.nome = Sofia Arantes` e `acessos` com exatamente `{github, infraestrutura}` e `{nuvem, deploy-producao}` (passo 5).
+- [x] Quando a pendência de aprovação é devolvida, o GitHub `infraestrutura` e a nuvem `deploy-producao` da pessoa não existem em `GET /admin/estado` (passo 5).
+- [x] `acessos.criados` da Carla lista 8 itens no formato `{sistema, recurso}`, e `revogados` é `[]`.
 
 ### F07. Workflow de desligamento
 - [ ] **[DESAFIO]** O desligamento deixa a pessoa sem nenhum acesso e o verificador com `--desligado` sai com código 0 (passo 9).
