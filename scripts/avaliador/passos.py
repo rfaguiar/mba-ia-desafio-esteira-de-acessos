@@ -500,9 +500,11 @@ def passo_12(ctx: Contexto, passo: Passo) -> None:
     )
     nimbus = _git(ctx, "grep", "-nE", r"^\s*(import nimbus|from nimbus)", "--", "esteira")
     passo.conferir("esteira não importa nimbus", nimbus.returncode == 1, nimbus.stdout.strip())
-    diretorio = _git(ctx, "grep", "-n", "diretorio.json", "--", "esteira")
+    diretorio = _git(ctx, "grep", "-n", r"diretorio\.json", "--", "esteira")
     passo.conferir(
-        "diretório só pelo MCP (sem diretorio.json)", diretorio.returncode == 1, diretorio.stdout
+        "diretório só pelo MCP (o arquivo do diretório não é lido)",
+        diretorio.returncode == 1,
+        diretorio.stdout,
     )
     politica = _git(ctx, "grep", "-n", "politica.json", "--", "esteira/politica.py")
     mcp = _git(ctx, "grep", "-l", "streamable_http_client", "--", "esteira")
