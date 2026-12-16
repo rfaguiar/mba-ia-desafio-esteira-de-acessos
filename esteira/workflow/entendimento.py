@@ -4,9 +4,10 @@
 
 O modelo só extrai (`extrair`); o código confere tudo no diretório pelo MCP
 (`conferir`). Enquanto falta dado, o fluxo só pergunta ao RH: a rota
-`perguntar` não leva a nenhum nó que crie acesso. Todo resultado termina em
-`encerrar`, o único nó terminal; a F06 e a F07 trocam o destino da rota
-`completo` pelo provisionamento.
+`perguntar` não leva a nenhum nó que crie acesso. Pedido completo segue
+pela rota do `tipo` (`admissao` → provisionamento da F06; `desligamento` →
+fim provisório até a F07). Todo resultado termina em `encerrar`, o único nó
+terminal.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -29,12 +30,13 @@ from esteira.diretorio import AoConsultar, Diretorio, DiretorioIndisponivel, con
 
 MAX_TENTATIVAS = 3
 MOTIVO_DIRETORIO = "diretório indisponível"
-MOTIVO_PROVISORIO_F05 = "provisionamento ainda não implementado (F06/F07)"
+MOTIVO_PROVISORIO_F07 = "desligamento ainda não implementado (F07)"
 
 ROTA_EXTRAIR = "extrair"
 ROTA_CONFERIR = "conferir"
 ROTA_PERGUNTAR = "perguntar"
-ROTA_COMPLETO = "completo"
+ROTA_ADMISSAO = "admissao"
+ROTA_DESLIGAMENTO = "desligamento"
 ROTA_ENCERRAR = "encerrar"
 
 AbrirDiretorio = Callable[[AoConsultar], AbstractAsyncContextManager[Diretorio]]
@@ -160,7 +162,7 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
         )
 
     async def conferir(ctx: Context, node_input: dict[str, Any]) -> AsyncIterator[Event]:
-        """Confere no diretório; completo segue, incompleto pergunta ao RH."""
+        """Confere no diretório; completo segue pela rota do `tipo`, incompleto pergunta ao RH."""
         try:
             async with abrir(ctx) as diretorio:
                 conferencia = await conferir_pedido(
@@ -180,7 +182,11 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
                     "gestor": conferencia.gestor,
                     "email": conferencia.email,
                 },
-                route=ROTA_COMPLETO,
+                route=(
+                    ROTA_DESLIGAMENTO
+                    if conferencia.pedido["tipo"] == "desligamento"
+                    else ROTA_ADMISSAO
+                ),
                 state={"validado": validado},
             )
             return
@@ -217,12 +223,12 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
         )
 
     def encerrar(node_input: dict[str, Any]) -> dict[str, Any]:
-        """Terminal único. Pedido validado ainda não provisiona: falhou com o pedido."""
+        """Terminal único. Desligamento validado ainda não revoga (F07): falhou com o pedido."""
         if "situacao" in node_input:
             return node_input
         return {
             "situacao": "falhou",
-            "motivo": MOTIVO_PROVISORIO_F05,
+            "motivo": MOTIVO_PROVISORIO_F07,
             "pedido": node_input.get("pedido"),
         }
 

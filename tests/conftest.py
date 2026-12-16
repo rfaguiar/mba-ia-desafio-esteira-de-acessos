@@ -3,11 +3,14 @@
 import asyncio.proactor_events
 import asyncio.selector_events
 import ipaddress
+import json
 import socket
+import time as relogio
 import unicodedata
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from google.adk.models.base_llm import BaseLlm
@@ -20,8 +23,11 @@ from esteira.app import criar_api
 from esteira.auditoria import GravadorTrilha
 from esteira.config import Config
 from esteira.diretorio import ClienteDiretorio, DiretorioIndisponivel
+from esteira.politica import carregar_politica
+from esteira.sistemas import PoliticaRetentativa, Sistemas
 from esteira.workflow.entendimento import DependenciasEntendimento
 from esteira.workflow.grafo import criar_workflow
+from esteira.workflow.provisionamento import DependenciasProvisionamento
 
 VARIAVEIS = (
     "GOOGLE_API_KEY",
@@ -114,7 +120,7 @@ def config_teste(tmp_path):
 
 @pytest.fixture
 def cliente(config_teste):
-    """API completa (lifespan incluído) com o grafo da F05 sobre modelo e diretório falsos.
+    """API completa (lifespan incluído) com o grafo sobre modelo, diretório e sistemas falsos.
 
     O modelo falso devolve o pedido completo da Carla em toda chamada.
     """
@@ -268,7 +274,7 @@ def llm_falso():
     return lambda *respostas: LlmFalso(list(respostas))
 
 
-# --- grafo da F05 montado com os falsos ---
+# --- grafo completo montado com os falsos ---
 
 CARLA_JSON = (
     '{"tipo": "admissao", "pessoa": "Carla Mendes", "time": "risco",'
@@ -276,12 +282,178 @@ CARLA_JSON = (
 )
 
 
-def montar_workflow(config: Config, *respostas, llm=None, diretorio=None):
-    """Grafo real da F05 com `LlmFalso` (respostas na ordem) e `DiretorioFalso`."""
+def montar_workflow(config: Config, *respostas, llm=None, diretorio=None, nimbus=None):
+    """Grafo real com `LlmFalso` (respostas na ordem), `DiretorioFalso` e `NimbusFalso`."""
+    gravador = GravadorTrilha(config.caminho_banco)
     return criar_workflow(
         DependenciasEntendimento(
-            gravador=GravadorTrilha(config.caminho_banco),
+            gravador=gravador,
             abrir_diretorio=diretorio or DiretorioFalso(),
             extrator=criar_extrator(llm or LlmFalso(list(respostas))),
-        )
+        ),
+        DependenciasProvisionamento(
+            gravador=gravador,
+            sistemas=sistemas_sobre(nimbus if nimbus is not None else NimbusFalso()),
+            politica=carregar_politica(),
+        ),
     )
+
+
+# --- sistemas falsos com estado: a semântica dos quatro sistemas do DESAFIO.md ---
+
+ESCRITAS = ("POST", "PUT", "DELETE")
+
+
+class NimbusFalso:
+    """Os quatro sistemas em memória, para `httpx.MockTransport` (sem rede).
+
+    Cada chamada fica em `registro` com início, fim (`perf_counter`),
+    status e efeito, como o `/admin/registro` real: inclusive `duplicado`
+    quando uma escrita repete o efeito sem idempotência. As escritas esperam
+    `latencia` segundos; `programar_falha(sistema, modo, vezes)` faz as
+    próximas escritas do sistema falharem (`indisponivel`: `503` sem efeito;
+    `grava_e_falha`: aplica o efeito e responde `504`). Consultas nunca falham.
+    """
+
+    def __init__(self, latencia: float = 0.0):
+        self.latencia = latencia
+        self.registro: list[dict[str, Any]] = []
+        self.contas: set[str] = set()
+        self.times: dict[str, set[str]] = {}
+        self.canais: dict[str, list[dict[str, str]]] = {}
+        self.chaves_chat: dict[tuple[str, str], dict[str, str]] = {}
+        self.papeis: list[dict[str, str]] = []
+        self._falhas: dict[str, list[str]] = {}
+        self._seq = 0
+
+    def programar_falha(self, sistema: str, modo: str, vezes: int = 1) -> None:
+        self._falhas.setdefault(sistema, []).extend([modo] * vezes)
+
+    def _novo_id(self, prefixo: str) -> str:
+        self._seq += 1
+        return f"{prefixo}-{self._seq}"
+
+    def escritas(self, sistema: str | None = None) -> list[dict[str, Any]]:
+        return [
+            c
+            for c in self.registro
+            if c["metodo"] in ESCRITAS and (sistema is None or c["sistema"] == sistema)
+        ]
+
+    def estado(self, email: str) -> dict[str, Any]:
+        """Como o `/admin/estado?email=`: contagem por canal e por papel."""
+        canais: dict[str, int] = {}
+        for canal, registros in self.canais.items():
+            total = sum(1 for r in registros if r["email"] == email)
+            if total:
+                canais[canal] = total
+        papeis: dict[str, int] = {}
+        for atribuicao in self.papeis:
+            if atribuicao["email"] == email:
+                papeis[atribuicao["papel"]] = papeis.get(atribuicao["papel"], 0) + 1
+        return {
+            "email": email in self.contas,
+            "github": sorted(t for t, membros in self.times.items() if email in membros),
+            "chat": canais,
+            "nuvem": papeis,
+        }
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        inicio = relogio.perf_counter()
+        partes = request.url.path.strip("/").split("/")
+        sistema = partes[0]
+        if request.method == "GET":
+            status, efeito, corpo = 200, "nenhum", self._ler(request, partes)
+        else:
+            fila = self._falhas.get(sistema) or []
+            modo = fila.pop(0) if fila else "nenhum"
+            if modo == "indisponivel":
+                status, efeito, corpo = 503, "nenhum", {"erro": "sistema indisponível"}
+            else:
+                status, efeito, corpo = self._escrever(request, partes)
+                if modo == "grava_e_falha":
+                    status, corpo = 504, {"erro": "tempo de resposta esgotado"}
+            if self.latencia:
+                await asyncio.sleep(self.latencia)
+        self.registro.append(
+            {
+                "sistema": sistema,
+                "metodo": request.method,
+                "caminho": request.url.path,
+                "status": status,
+                "efeito": efeito,
+                "inicio": inicio,
+                "fim": relogio.perf_counter(),
+            }
+        )
+        if status == 204:
+            return httpx.Response(204)
+        return httpx.Response(status, json=corpo)
+
+    def _ler(self, request: httpx.Request, partes: list[str]) -> dict[str, Any]:
+        match partes:
+            case ["email", "contas"]:
+                return {"contas": sorted(self.contas)}
+            case ["github", "times", time_, "membros"]:
+                return {"time": time_, "membros": sorted(self.times.get(time_, set()))}
+            case ["chat", "canais", canal, "membros"]:
+                return {"canal": canal, "registros": list(self.canais.get(canal, []))}
+            case ["nuvem", "papeis"]:
+                email = request.url.params.get("email")
+                return {
+                    "atribuicoes": [
+                        dict(a) for a in self.papeis if email is None or a["email"] == email
+                    ]
+                }
+        raise AssertionError(f"consulta desconhecida: {request.url.path}")
+
+    def _escrever(self, request: httpx.Request, partes: list[str]) -> tuple[int, str, Any]:
+        corpo = json.loads(request.content) if request.content else {}
+        match request.method, partes:
+            case "POST", ["email", "contas"]:
+                if corpo["email"] in self.contas:
+                    return 409, "ja_existia", {"erro": "conta já existe"}
+                self.contas.add(corpo["email"])
+                return 201, "criado", {"email": corpo["email"]}
+            case "PUT", ["github", "times", time_, "membros", email]:
+                membros = self.times.setdefault(time_, set())
+                ja = email in membros
+                membros.add(email)
+                return 200, "ja_existia" if ja else "criado", {"ja_era_membro": ja}
+            case "POST", ["chat", "canais", canal, "membros"]:
+                chave = request.headers.get("Idempotency-Key")
+                if chave is not None and (canal, chave) in self.chaves_chat:
+                    return 200, "ja_existia", self.chaves_chat[(canal, chave)]
+                registros = self.canais.setdefault(canal, [])
+                ja = any(r["email"] == corpo["email"] for r in registros)
+                registro = {"id": self._novo_id("chat"), "email": corpo["email"]}
+                registros.append(registro)
+                if chave is not None:
+                    self.chaves_chat[(canal, chave)] = registro
+                return 201, "duplicado" if ja else "criado", registro
+            case "POST", ["nuvem", "papeis"]:
+                ja = any(
+                    a["email"] == corpo["email"] and a["papel"] == corpo["papel"]
+                    for a in self.papeis
+                )
+                atribuicao = {"id": self._novo_id("nuvem"), **corpo}
+                self.papeis.append(atribuicao)
+                return 201, "duplicado" if ja else "criado", atribuicao
+        raise AssertionError(f"escrita desconhecida: {request.method} {request.url.path}")
+
+
+async def _sem_espera(_segundos: float) -> None:
+    return None
+
+
+def sistemas_sobre(nimbus: NimbusFalso) -> Sistemas:
+    """`Sistemas` reais sobre o `NimbusFalso`, com a espera da retentativa zerada."""
+    http = httpx.AsyncClient(
+        base_url="http://sistemas.teste", transport=httpx.MockTransport(nimbus)
+    )
+    return Sistemas(http, PoliticaRetentativa(dormir=_sem_espera))
+
+
+@pytest.fixture
+def nimbus() -> NimbusFalso:
+    return NimbusFalso()

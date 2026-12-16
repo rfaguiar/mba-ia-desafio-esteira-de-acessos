@@ -87,13 +87,13 @@
         "F04",
         "F05"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-15T22:03:44Z",
-      "completed_at": null
+      "report_path": "docs/F06-workflow-de-admissao-com-aprovacao-do-gestor/eval-report-2026-12-16T13-36-14Z.md",
+      "started_at": "2026-12-16T13:12:58Z",
+      "updated_at": "2026-12-16T13:42:29Z",
+      "completed_at": "2026-12-16T13:42:29Z"
     },
     "F07": {
       "name": "Workflow de desligamento",

@@ -5,10 +5,14 @@ from google.adk.events import RequestInput
 from esteira.app import criar_runner
 from esteira.auditoria import Etapa, GravadorTrilha
 from esteira.persistencia import RepositorioPedidos, listar_trilha, preparar_banco
-from esteira.workflow.entendimento import MOTIVO_PROVISORIO_F05
-from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente, ServicoPedidos
+from esteira.workflow.executor import (
+    PedidoNaoEncontrado,
+    PendenciaInexistente,
+    RespostaInvalida,
+    ServicoPedidos,
+)
 from esteira.workflow.grafo import criar_app_adk
-from tests.conftest import CARLA_JSON, montar_workflow
+from tests.conftest import CARLA_JSON, NimbusFalso, montar_workflow
 
 
 def test_app_adk_e_retomavel(config_teste):
@@ -53,20 +57,19 @@ async def montar_servico(config_teste):
         await runner.close()
 
 
-async def test_executor_marca_falhou_com_fim_provisorio(montar_servico, config_teste):
+async def test_executor_conclui_a_admissao_da_carla(montar_servico, config_teste):
     servico = montar_servico()
 
     registro = await servico.executar_pedido("p1", "Admissão da Carla")
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pendencia is None
     assert registro.pedido["pessoa"] == "Carla Mendes"
     assert servico.consultar("p1") == registro
     trilha = listar_trilha(config_teste.caminho_banco, "p1")
     assert trilha[0]["etapa"] == "pedido_recebido"
     assert trilha[0]["detalhe"] == {"texto": "Admissão da Carla"}
-    assert trilha[-1]["etapa"] == "pedido_falhou"
-    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    assert trilha[-1]["etapa"] == "pedido_concluido"
 
 
 async def test_executor_grava_pelo_gravador(montar_servico):
@@ -82,7 +85,7 @@ async def test_executor_grava_pelo_gravador(montar_servico):
 
     await servico.executar_pedido("p1", "texto")
 
-    assert gravadas == [("p1", Etapa.PEDIDO_RECEBIDO), ("p1", Etapa.PEDIDO_FALHOU)]
+    assert gravadas == [("p1", Etapa.PEDIDO_RECEBIDO), ("p1", Etapa.PEDIDO_CONCLUIDO)]
 
 
 async def test_falha_na_trilha_nao_interrompe_o_pedido(montar_servico, tmp_path):
@@ -93,7 +96,7 @@ async def test_falha_na_trilha_nao_interrompe_o_pedido(montar_servico, tmp_path)
 
     registro = await servico.executar_pedido("p1", "texto")
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pedido_id == "p1"
 
 
@@ -166,3 +169,67 @@ async def test_responder_sem_pendencia_aberta(montar_servico):
         await servico.responder("inexistente", "x", {"texto": "y"})
     with pytest.raises(PendenciaInexistente):
         await servico.responder("p1", "nao-existe", {"aprovado": True})
+
+
+# --- pendência de aprovação (F06) ---
+
+BEATRIZ_JSON = (
+    '{"tipo": "admissao", "pessoa": "Beatriz Nunes", "time": "plataforma",'
+    ' "cargo": "engenheiro-de-software", "nivel": "senior"}'
+)
+
+
+@pytest.mark.parametrize(
+    "resposta", [{"aprovado": "sim"}, {"aprovado": None}, {"texto": "aprovado"}, {}]
+)
+async def test_resposta_de_aprovacao_sem_booleano_da_422_sem_efeito(
+    montar_servico, config_teste, resposta
+):
+    servico = montar_servico(montar_workflow(config_teste, BEATRIZ_JSON))
+    pausado = await servico.executar_pedido("p1", "Admissão da Beatriz")
+    trilha = listar_trilha(config_teste.caminho_banco, "p1")
+    eventos = len(
+        (
+            await servico.runner.session_service.get_session(
+                app_name="esteira", user_id="rh", session_id="p1"
+            )
+        ).events
+    )
+
+    with pytest.raises(RespostaInvalida):
+        await servico.responder("p1", "p1-aprovacao", resposta)
+
+    assert servico.consultar("p1") == pausado
+    assert listar_trilha(config_teste.caminho_banco, "p1") == trilha
+    sessao = await servico.runner.session_service.get_session(
+        app_name="esteira", user_id="rh", session_id="p1"
+    )
+    assert len(sessao.events) == eventos
+
+
+async def test_pausa_de_aprovacao_grava_os_criados_parciais(montar_servico, config_teste):
+    servico = montar_servico(montar_workflow(config_teste, BEATRIZ_JSON))
+
+    registro = await servico.executar_pedido("p1", "Admissão da Beatriz")
+
+    assert registro.situacao == "aguardando_resposta"
+    assert registro.pendencia["tipo"] == "aprovacao"
+    assert registro.acessos["revogados"] == []
+    criados = registro.acessos["criados"]
+    assert len(criados) == 8
+    assert {"sistema": "github", "recurso": "infraestrutura"} not in criados
+    assert {"sistema": "nuvem", "recurso": "deploy-producao"} not in criados
+
+
+async def test_responder_aprovacao_duas_vezes_da_409(montar_servico, config_teste):
+    nimbus = NimbusFalso()
+    servico = montar_servico(montar_workflow(config_teste, BEATRIZ_JSON, nimbus=nimbus))
+    await servico.executar_pedido("p1", "Admissão da Beatriz")
+    concluido = await servico.responder("p1", "p1-aprovacao", {"aprovado": False})
+    chamadas = len(nimbus.registro)
+
+    with pytest.raises(PendenciaInexistente):
+        await servico.responder("p1", "p1-aprovacao", {"aprovado": True})
+
+    assert servico.consultar("p1") == concluido
+    assert len(nimbus.registro) == chamadas

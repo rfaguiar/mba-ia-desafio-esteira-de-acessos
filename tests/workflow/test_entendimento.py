@@ -12,13 +12,11 @@ from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.persistencia import RepositorioPedidos, preparar_banco
 from esteira.workflow.entendimento import (
     MOTIVO_DIRETORIO,
-    MOTIVO_PROVISORIO_F05,
     DependenciasEntendimento,
     criar_nos,
 )
 from esteira.workflow.executor import PendenciaInexistente, RespostaInvalida, ServicoPedidos
-from esteira.workflow.grafo import criar_workflow
-from tests.conftest import DiretorioFalso, LlmFalso
+from tests.conftest import DiretorioFalso, LlmFalso, montar_workflow
 
 CARLA = {
     "tipo": "admissao",
@@ -139,16 +137,12 @@ TEXTO_RODRIGO = "Admissão do Rodrigo Salles como analista de produto pleno, com
 
 @pytest.fixture
 async def montar(config_teste, gravador):
-    """`montar(llm, diretorio=None)` devolve o `ServicoPedidos` com o grafo da F05."""
+    """`montar(llm, diretorio=None)` devolve o `ServicoPedidos` com o grafo completo."""
     runners = []
 
     def montar_servico(llm: LlmFalso, diretorio: DiretorioFalso | None = None):
-        dependencias = DependenciasEntendimento(
-            gravador, diretorio or DiretorioFalso(), criar_extrator(llm)
-        )
-        runner = criar_runner(
-            config_teste, criar_workflow(dependencias), plugins=[PluginTrilha(gravador)]
-        )
+        workflow = montar_workflow(config_teste, llm=llm, diretorio=diretorio)
+        runner = criar_runner(config_teste, workflow, plugins=[PluginTrilha(gravador)])
         runners.append(runner)
         return ServicoPedidos(runner, RepositorioPedidos(config_teste.caminho_banco), gravador)
 
@@ -166,16 +160,15 @@ async def test_pedido_completo_termina_com_pedido_preenchido(montar, llm_falso, 
 
     registro = await servico.executar_pedido("p1", TEXTO_CARLA)
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pendencia is None
     assert registro.pedido == CARLA
-    assert registro.acessos == {"criados": [], "revogados": []}
+    assert len(registro.acessos["criados"]) == 8
     trilha = _trilha(gravador)
     etapas = [item["etapa"] for item in trilha]
     assert "pedido_extraido" in etapas
     assert "pergunta_rh" not in etapas
-    assert trilha[-1] == {**trilha[-1], "etapa": "pedido_falhou"}
-    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    assert trilha[-1]["etapa"] == "pedido_concluido"
     consultas = [item["detalhe"] for item in trilha if item["etapa"] == "consulta_diretorio"]
     assert {c["ferramenta"] for c in consultas} >= {"listar_times", "consultar_time"}
     assert all(set(c) == {"ferramenta", "argumentos", "resultado"} for c in consultas)
@@ -288,7 +281,7 @@ async def test_resposta_valida_completa_o_pedido(montar, llm_falso, gravador):
 
     registro = await servico.responder("p1", "p1-dado-1", {"texto": "É do time de Dados"})
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pendencia is None
     assert registro.pedido == {**RODRIGO_SEM_TIME, "time": "dados"}
     trilha = _trilha(gravador)
@@ -296,7 +289,7 @@ async def test_resposta_valida_completa_o_pedido(montar, llm_falso, gravador):
     assert respostas == [{"pendencia_id": "p1-dado-1", "texto": "É do time de Dados"}]
     etapas = [i["etapa"] for i in trilha]
     assert etapas.index("pergunta_rh") < etapas.index("resposta_rh")
-    assert trilha[-1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO_F05}
+    assert trilha[-1]["etapa"] == "pedido_concluido"
     segundo_prompt = llm.prompts[1]
     assert TEXTO_RODRIGO in segundo_prompt
     assert "É do time de Dados" in segundo_prompt
