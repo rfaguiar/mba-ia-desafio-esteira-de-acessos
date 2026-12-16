@@ -61,3 +61,13 @@ Branch: `feature/F05-agente-extrator-e-conferencia-no-diretorio`. Nenhuma depend
 
 - O `.env` precisa de um `MODELO_AGENTE` disponível para a chave (sugestão: `gemini-3.5-flash-lite`). Com `gemini-2.5-flash-lite`, todo pedido termina em `falhou` com o 404 no motivo, e os itens de extração do contrato não passam.
 - `E2E-DIRETORIO-02` pede parar o `nimbus-diretorio`; nesta implementação o caso foi exercitado com uma porta fechada.
+
+## Situação final
+
+- As pendências acima foram resolvidas antes da avaliação:
+  - a série 2.5 do Gemini foi descontinuada para chaves novas, e o `.env` passou a usar `MODELO_AGENTE=gemini-3.5-flash-lite` para desenvolvimento, com `gemini-3.8-flash` indicado para a validação final. A medição dos dois está em `medicao-modelos.md`: 4/4 acertos nos dois, com latência média de 4,9 s e de 132 s;
+  - o `E2E-DIRETORIO-02` foi exercitado na avaliação parando o `nimbus-diretorio` de verdade.
+- Avaliação: clean (15/15 itens, 9/9 ACs e 8 quality gates), em `eval-report-2026-12-16T12-38-04Z.md`, sem ciclos de correção.
+- PR: [#8](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/8), com merge na `main` do fork (commit `6b3ff19`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.
