@@ -12,6 +12,7 @@ from google.adk.sessions import DatabaseSessionService
 
 from esteira.api.erros import registrar_handlers
 from esteira.api.rotas import router
+from esteira.auditoria import GravadorTrilha
 from esteira.config import Config, ConfigInvalida, carregar_config
 from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
 from esteira.workflow.executor import ServicoPedidos
@@ -42,7 +43,7 @@ def criar_api(config: Config, workflow: Workflow | None = None) -> FastAPI:
         preparar_banco(config.caminho_banco)
         runner = criar_runner(config, workflow)
         app.state.servico = ServicoPedidos(
-            runner, RepositorioPedidos(config.caminho_banco), config.caminho_banco
+            runner, RepositorioPedidos(config.caminho_banco), GravadorTrilha(config.caminho_banco)
         )
         try:
             yield
