@@ -7,6 +7,7 @@ ETAPAS_DO_PRD = {
     "pergunta_rh",
     "resposta_rh",
     "acessos_calculados",
+    "acessos_encontrados",
     "aprovacao_solicitada",
     "decisao_gestor",
     "chamada_sistema",

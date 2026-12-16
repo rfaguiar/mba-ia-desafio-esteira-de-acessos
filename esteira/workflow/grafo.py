@@ -2,15 +2,20 @@
 
 ```
 START → preparar_extracao → extrair → conferir ─perguntar→ perguntar_rh → preparar_extracao
-                                         ├─desligamento→ encerrar   (provisório até a F07)
+                                         ├─desligamento→ planejar_revogacao
                                          └─admissao──→ calcular_acessos
 calcular_acessos ─provisionar→ (ramo_email, ramo_github, ramo_chat, ramo_nuvem,
                                 pedir_aprovacao → aplicar_decisao) → juntar → consolidar → encerrar
+planejar_revogacao ─revogar→ (revogar_email, revogar_github, revogar_chat, revogar_nuvem)
+                             → juntar_desligamento → consolidar_desligamento → encerrar
 ```
 
 A rota `perguntar` só leva de volta à extração: nenhum nó de sistema é
-alcançável com `dado_faltante` aberto. Os quatro sistemas e a aprovação são
-ramos de fan-out que convergem no `JoinNode` `juntar` (garantia 4).
+alcançável com `dado_faltante` aberto. Na admissão, os quatro sistemas e a
+aprovação são ramos de fan-out que convergem no `JoinNode` `juntar`; no
+desligamento, os quatro ramos de revogação convergem numa junção própria,
+`juntar_desligamento` (garantia 4). Cada `JoinNode` exige todos os
+predecessores, por isso os dois subgrafos só se encontram em `encerrar`.
 """
 
 from collections.abc import Sequence
@@ -19,6 +24,11 @@ from google.adk import Workflow
 from google.adk.apps import App, ResumabilityConfig
 from google.adk.plugins.base_plugin import BasePlugin
 
+from esteira.workflow.desligamento import (
+    ROTA_REVOGAR,
+    DependenciasDesligamento,
+    criar_nos_desligamento,
+)
 from esteira.workflow.entendimento import (
     ROTA_ADMISSAO,
     ROTA_CONFERIR,
@@ -39,10 +49,13 @@ NOME_APP = "esteira"
 
 
 def criar_workflow(
-    entendimento: DependenciasEntendimento, provisionamento: DependenciasProvisionamento
+    entendimento: DependenciasEntendimento,
+    provisionamento: DependenciasProvisionamento,
+    desligamento: DependenciasDesligamento,
 ) -> Workflow:
     nos = criar_nos(entendimento)
     prov = criar_nos_provisionamento(provisionamento)
+    desl = criar_nos_desligamento(desligamento)
     return Workflow(
         name=NOME_APP,
         edges=[
@@ -57,7 +70,7 @@ def criar_workflow(
                 {
                     ROTA_PERGUNTAR: nos.perguntar_rh,
                     ROTA_ADMISSAO: prov.calcular_acessos,
-                    ROTA_DESLIGAMENTO: nos.encerrar,
+                    ROTA_DESLIGAMENTO: desl.planejar_revogacao,
                     ROTA_ENCERRAR: nos.encerrar,
                 },
             ),
@@ -73,6 +86,13 @@ def criar_workflow(
             ((*prov.ramos, prov.aplicar_decisao), prov.juntar),
             (prov.juntar, prov.consolidar),
             (prov.consolidar, nos.encerrar),
+            (
+                desl.planejar_revogacao,
+                {ROTA_REVOGAR: desl.ramos, ROTA_ENCERRAR: nos.encerrar},
+            ),
+            (desl.ramos, desl.juntar),
+            (desl.juntar, desl.consolidar),
+            (desl.consolidar, nos.encerrar),
         ],
     )
 

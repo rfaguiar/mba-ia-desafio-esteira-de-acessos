@@ -12,6 +12,7 @@ from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.persistencia import RepositorioPedidos, preparar_banco
 from esteira.workflow.entendimento import (
     MOTIVO_DIRETORIO,
+    MOTIVO_SAIDA_INESPERADA,
     DependenciasEntendimento,
     criar_nos,
 )
@@ -211,9 +212,10 @@ async def test_desligamento_de_colaborador_existente(montar, llm_falso):
 
     registro = await servico.executar_pedido("p1", "Desligamento do Marcos Vieira")
 
-    assert registro.situacao == "falhou"
+    assert registro.situacao == "concluido"
     assert registro.pendencia is None
     assert registro.pedido == extraido
+    assert registro.acessos == {"criados": [], "revogados": []}
 
 
 async def test_desligamento_de_pessoa_fora_do_diretorio_pergunta(montar, llm_falso):
@@ -369,3 +371,20 @@ async def test_motivo_da_falha_cita_o_erro_real_do_modelo(montar, llm_falso, gra
 
     motivo = _trilha(gravador)[-1]["detalhe"]["motivo"]
     assert "RuntimeError: 404 NOT_FOUND modelo indisponível" in motivo
+
+
+async def test_encerrar_com_entrada_inesperada_falha(config_teste, gravador, diretorio_falso):
+    nos = criar_nos(
+        DependenciasEntendimento(gravador, diretorio_falso, criar_extrator(LlmFalso([])))
+    )
+    runner = criar_runner(config_teste, Workflow(name="esteira", edges=[("START", nos.encerrar)]))
+    await runner.session_service.create_session(app_name="esteira", user_id="rh", session_id="p1")
+    mensagem = types.Content(role="user", parts=[types.Part(text="qualquer")])
+    saidas = [
+        e.output
+        async for e in runner.run_async(user_id="rh", session_id="p1", new_message=mensagem)
+        if e.output is not None
+    ]
+    await runner.close()
+
+    assert saidas == [{"situacao": "falhou", "motivo": MOTIVO_SAIDA_INESPERADA, "pedido": None}]

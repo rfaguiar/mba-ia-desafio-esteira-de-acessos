@@ -6,8 +6,7 @@ O modelo só extrai (`extrair`); o código confere tudo no diretório pelo MCP
 (`conferir`). Enquanto falta dado, o fluxo só pergunta ao RH: a rota
 `perguntar` não leva a nenhum nó que crie acesso. Pedido completo segue
 pela rota do `tipo` (`admissao` → provisionamento da F06; `desligamento` →
-fim provisório até a F07). Todo resultado termina em `encerrar`, o único nó
-terminal.
+revogação da F07). Todo resultado termina em `encerrar`, o único nó terminal.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -30,7 +29,7 @@ from esteira.diretorio import AoConsultar, Diretorio, DiretorioIndisponivel, con
 
 MAX_TENTATIVAS = 3
 MOTIVO_DIRETORIO = "diretório indisponível"
-MOTIVO_PROVISORIO_F07 = "desligamento ainda não implementado (F07)"
+MOTIVO_SAIDA_INESPERADA = "saída inesperada do workflow"
 
 ROTA_EXTRAIR = "extrair"
 ROTA_CONFERIR = "conferir"
@@ -222,15 +221,12 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
             },
         )
 
-    def encerrar(node_input: dict[str, Any]) -> dict[str, Any]:
-        """Terminal único. Desligamento validado ainda não revoga (F07): falhou com o pedido."""
-        if "situacao" in node_input:
+    def encerrar(node_input: Any) -> dict[str, Any]:
+        """Terminal único: repassa a saída final; qualquer outra entrada é `falhou`."""
+        if isinstance(node_input, dict) and "situacao" in node_input:
             return node_input
-        return {
-            "situacao": "falhou",
-            "motivo": MOTIVO_PROVISORIO_F07,
-            "pedido": node_input.get("pedido"),
-        }
+        pedido = node_input.get("pedido") if isinstance(node_input, dict) else None
+        return {"situacao": "falhou", "motivo": MOTIVO_SAIDA_INESPERADA, "pedido": pedido}
 
     return NosEntendimento(
         preparar_extracao=FunctionNode(func=preparar_extracao, name="preparar_extracao"),
