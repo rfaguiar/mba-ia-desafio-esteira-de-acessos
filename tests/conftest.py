@@ -313,6 +313,7 @@ class NimbusFalso:
     `latencia` segundos; `programar_falha(sistema, modo, vezes)` faz as
     próximas escritas do sistema falharem (`indisponivel`: `503` sem efeito;
     `grava_e_falha`: aplica o efeito e responde `504`). Consultas nunca falham.
+    `semear` monta o estado inicial de quem será desligado.
     """
 
     def __init__(self, latencia: float = 0.0):
@@ -328,6 +329,16 @@ class NimbusFalso:
 
     def programar_falha(self, sistema: str, modo: str, vezes: int = 1) -> None:
         self._falhas.setdefault(sistema, []).extend([modo] * vezes)
+
+    def semear(self, email: str, times: list[str], canais: list[str], papeis: list[str]) -> None:
+        """Dá à pessoa os acessos informados sem passar pelo registro (estado inicial)."""
+        self.contas.add(email)
+        for time_ in times:
+            self.times.setdefault(time_, set()).add(email)
+        for canal in canais:
+            self.canais.setdefault(canal, []).append({"id": self._novo_id("chat"), "email": email})
+        for papel in papeis:
+            self.papeis.append({"id": self._novo_id("nuvem"), "email": email, "papel": papel})
 
     def _novo_id(self, prefixo: str) -> str:
         self._seq += 1
@@ -439,6 +450,28 @@ class NimbusFalso:
                 atribuicao = {"id": self._novo_id("nuvem"), **corpo}
                 self.papeis.append(atribuicao)
                 return 201, "duplicado" if ja else "criado", atribuicao
+            case "DELETE", ["email", "contas", email]:
+                if email not in self.contas:
+                    return 404, "nao_encontrado", {"erro": "conta não encontrada"}
+                self.contas.discard(email)
+                return 204, "removido", None
+            case "DELETE", ["github", "times", time_, "membros", email]:
+                membros = self.times.get(time_, set())
+                if email not in membros:
+                    return 204, "nao_encontrado", None
+                membros.discard(email)
+                return 204, "removido", None
+            case "DELETE", ["chat", "canais", canal, "membros", email]:
+                registros = self.canais.get(canal, [])
+                if not any(r["email"] == email for r in registros):
+                    return 204, "nao_encontrado", None
+                self.canais[canal] = [r for r in registros if r["email"] != email]
+                return 204, "removido", None
+            case "DELETE", ["nuvem", "papeis", id_]:
+                if not any(a["id"] == id_ for a in self.papeis):
+                    return 404, "nao_encontrado", {"erro": "atribuição não encontrada"}
+                self.papeis = [a for a in self.papeis if a["id"] != id_]
+                return 204, "removido", None
         raise AssertionError(f"escrita desconhecida: {request.method} {request.url.path}")
 
 
@@ -446,12 +479,12 @@ async def _sem_espera(_segundos: float) -> None:
     return None
 
 
-def sistemas_sobre(nimbus: NimbusFalso) -> Sistemas:
+def sistemas_sobre(nimbus: NimbusFalso, max_tentativas: int = 30) -> Sistemas:
     """`Sistemas` reais sobre o `NimbusFalso`, com a espera da retentativa zerada."""
     http = httpx.AsyncClient(
         base_url="http://sistemas.teste", transport=httpx.MockTransport(nimbus)
     )
-    return Sistemas(http, PoliticaRetentativa(dormir=_sem_espera))
+    return Sistemas(http, PoliticaRetentativa(max_tentativas=max_tentativas, dormir=_sem_espera))
 
 
 @pytest.fixture
