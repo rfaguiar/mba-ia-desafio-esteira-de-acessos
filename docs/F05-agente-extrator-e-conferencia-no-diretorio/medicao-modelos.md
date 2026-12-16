@@ -1,46 +1,40 @@
 # Medição de modelos do agente extrator (F05)
 
-Gerado por `scripts/medir_modelos.py` em 2026-12-16 09:05 -0300.
+Gerado por `scripts/medir_modelos.py` em 2026-12-16 09:37 -0300.
 Uma rodada por pedido e modelo, com o diretório real pelo MCP e sem tocar nos sistemas.
 O acerto compara o `pedido` obtido com o esperado e a situação desta feature
 (`falhou` pelo fim provisório; `aguardando_resposta` no pedido sem time).
 
 | Modelo | Pedido | Latência (s) | Situação | Acertou | Pedido obtido / motivo |
 |---|---|---|---|---|---|
-| `gemini-2.5-flash-lite` | Carla | 3.2 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash-lite` | Rodrigo | 3.3 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash-lite` | Beatriz | 2.6 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash-lite` | Renata | 2.8 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash` | Carla | 3.5 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash` | Rodrigo | 2.7 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash` | Beatriz | 2.8 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
-| `gemini-2.5-flash` | Renata | 2.8 | falhou | não | modelo não devolveu um pedido válido após 3 tentativas: ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).', 'status': 'NOT_FOUND'}} |
+| `gemini-3.5-flash-lite` | Carla | 4.7 | falhou | sim | tipo=admissao, pessoa=Carla Mendes, time=risco, cargo=engenheiro-de-software, nivel=pleno |
+| `gemini-3.5-flash-lite` | Rodrigo | 6.4 | aguardando_resposta | sim | tipo=admissao, pessoa=Rodrigo Salles, time=None, cargo=analista-de-produto, nivel=pleno |
+| `gemini-3.5-flash-lite` | Beatriz | 4.1 | falhou | sim | tipo=admissao, pessoa=Beatriz Nunes, time=plataforma, cargo=engenheiro-de-software, nivel=senior |
+| `gemini-3.5-flash-lite` | Renata | 4.5 | falhou | sim | tipo=admissao, pessoa=Renata Duarte, time=pagamentos, cargo=analista-de-produto, nivel=junior |
+| `gemini-3.8-flash` | Carla | 65.9 | falhou | sim | tipo=admissao, pessoa=Carla Mendes, time=risco, cargo=engenheiro-de-software, nivel=pleno |
+| `gemini-3.8-flash` | Rodrigo | 137.9 | aguardando_resposta | sim | tipo=admissao, pessoa=Rodrigo Salles, time=None, cargo=analista-de-produto, nivel=pleno |
+| `gemini-3.8-flash` | Beatriz | 97.3 | falhou | sim | tipo=admissao, pessoa=Beatriz Nunes, time=plataforma, cargo=engenheiro-de-software, nivel=senior |
+| `gemini-3.8-flash` | Renata | 227.8 | falhou | sim | tipo=admissao, pessoa=Renata Duarte, time=pagamentos, cargo=analista-de-produto, nivel=junior |
 
 ## Resumo
 
 | Modelo | Acertos | Latência média (s) |
 |---|---|---|
-| `gemini-2.5-flash-lite` | 0/4 | 3.0 |
-| `gemini-2.5-flash` | 0/4 | 3.0 |
+| `gemini-3.5-flash-lite` | 4/4 | 4.9 |
+| `gemini-3.8-flash` | 4/4 | 132.2 |
 
 ## Conclusão
 
-Os dois modelos escolhidos na entrevista (`gemini-2.5-flash-lite` para desenvolvimento e
-`gemini-2.5-flash` para validação) respondem `404 NOT_FOUND` para a chave deste projeto:
-"no longer available to new users". Nenhum pedido foi extraído, e a esteira tratou o erro
-como previsto (3 tentativas e o pedido em `falhou`, com o motivo na trilha).
+Os modelos da série 2.5 (`gemini-2.5-flash-lite` e `gemini-2.5-flash`), escolhidos na entrevista,
+foram descontinuados para chaves novas ("no longer available to new users") e foram trocados pelo
+par acima por decisão do usuário.
 
-A listagem de modelos da chave mostra a família `gemini-3.5` disponível. Uma chamada mínima a
-`gemini-3.5-flash-lite` respondeu, e a verificação manual da API com
-`MODELO_AGENTE=gemini-3.5-flash-lite` acertou os pedidos da Carla, da Beatriz, do Marcos e do
-Rodrigo (inclusive Jurídico → Dados). A medição formal de um par substituto
-(`gemini-3.5-flash-lite` e `gemini-3.5-flash`) não foi rodada nesta etapa: trocar os modelos
-da entrevista é decisão do usuário. Para medir:
+- **Desenvolvimento:** `gemini-3.5-flash-lite` — 4/4 acertos, latência média de 4,9 s.
+- **Validação final (fluxo do avaliador):** `gemini-3.8-flash` — 4/4 acertos, mas com latência
+  média de 132 s por pedido (até 228 s). Cada admissão bem-sucedida exige uma chamada ao modelo,
+  e o pedido com pergunta ao RH exige uma por rodada. O cliente HTTP do avaliador precisa
+  tolerar respostas de vários minutos. Se isso for um risco, o `gemini-3.5-flash-lite` também
+  acertou todos os pedidos e serve de alternativa para a validação. A cota é separada por
+  modelo, então ele só pode ser usado se tiver sobrado cota depois do desenvolvimento.
 
-```
-uv run python scripts/medir_modelos.py gemini-3.5-flash-lite gemini-3.5-flash
-```
-
-**Ação necessária:** trocar `MODELO_AGENTE` no `.env` para um modelo disponível
-(sugestão: `gemini-3.5-flash-lite` para desenvolvimento). Com `gemini-2.5-flash-lite`, todo
-pedido termina em `falhou` com o 404 no motivo.
+O `.env` usa `MODELO_AGENTE=gemini-3.5-flash-lite`. Para validar, troque por `gemini-3.8-flash`.
