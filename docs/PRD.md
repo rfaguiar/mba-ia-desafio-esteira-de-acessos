@@ -546,16 +546,16 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [x] Os passos de 1 a 12 do fluxo do avaliador, executados em sequência num clone limpo, passam todos.
 
 ### Cross-Feature Integration
-- [ ] A configuração da F01 é a usada pelos clientes da F03 e pelo agente da F05: alterar `NIMBUS_SISTEMAS_URL`, `NIMBUS_DIRETORIO_URL` ou `MODELO_AGENTE` no `.env` muda o destino das chamadas e o modelo, sem alterar código.
-- [ ] O pedido é executado pelo Runner do ADK com sessões persistentes da F01: depois de um reinício da API, a sessão do pedido pendente da F05 continua no SQLite de `var/`.
+- [x] A configuração da F01 é a usada pelos clientes da F03 e pelo agente da F05: alterar `NIMBUS_SISTEMAS_URL`, `NIMBUS_DIRETORIO_URL` ou `MODELO_AGENTE` no `.env` muda o destino das chamadas e o modelo, sem alterar código.
+- [x] O pedido é executado pelo Runner do ADK com sessões persistentes da F01: depois de um reinício da API, a sessão do pedido pendente da F05 continua no SQLite de `var/`.
 - [x] O registro persistente do pedido (F01) recebe as entradas da trilha (F04): cada item de `GET /pedidos/{id}/trilha` pertence ao `pedido_id` consultado.
-- [ ] O pedido extraído pela F05 é gravado no registro do pedido (F01) e aparece em `GET /pedidos/{id}` no campo `pedido`, inclusive depois de um reinício.
-- [ ] As perguntas e respostas da F05 aparecem na trilha (F04) como `pergunta_rh` e `resposta_rh`.
-- [ ] O time e o nível validados pela F05 são os usados pela F02 no cálculo da F06: a etapa `acessos_calculados` da trilha corresponde exatamente à política para o time e o nível de `pedido`.
-- [ ] O e-mail gerado pela F02 é o usado pelos clientes da F03 na admissão: todas as chamadas do registro da Carla usam `carla.mendes@nimbus.dev`.
-- [ ] Os sensíveis devolvidos pela F02 são exatamente os `acessos` da pendência de aprovação da F06.
-- [ ] O gestor devolvido pela F05 (via `consultar_time`) é o `gestor` da pendência de aprovação da F06.
-- [ ] Cada tentativa registrada pelos clientes da F03 na admissão (F06) e no desligamento (F07) aparece na trilha (F04) como `chamada_sistema`, com status e decisão.
+- [x] O pedido extraído pela F05 é gravado no registro do pedido (F01) e aparece em `GET /pedidos/{id}` no campo `pedido`, inclusive depois de um reinício.
+- [x] As perguntas e respostas da F05 aparecem na trilha (F04) como `pergunta_rh` e `resposta_rh`.
+- [x] O time e o nível validados pela F05 são os usados pela F02 no cálculo da F06: a etapa `acessos_calculados` da trilha corresponde exatamente à política para o time e o nível de `pedido`.
+- [x] O e-mail gerado pela F02 é o usado pelos clientes da F03 na admissão: todas as chamadas do registro da Carla usam `carla.mendes@nimbus.dev`.
+- [x] Os sensíveis devolvidos pela F02 são exatamente os `acessos` da pendência de aprovação da F06.
+- [x] O gestor devolvido pela F05 (via `consultar_time`) é o `gestor` da pendência de aprovação da F06.
+- [x] Cada tentativa registrada pelos clientes da F03 na admissão (F06) e no desligamento (F07) aparece na trilha (F04) como `chamada_sistema`, com status e decisão.
 - [x] A união de times e canais da F02 é a lista revogada pela F07: o registro do desligamento contém `DELETE` para cada time e canal da união.
 - [x] O e-mail confirmado pela F05 via `consultar_colaborador` é o único e-mail usado nas chamadas de remoção da F07.
 - [x] A seção Garantias do README (F08) referencia arquivos e funções que existem na F06 e na F07.
