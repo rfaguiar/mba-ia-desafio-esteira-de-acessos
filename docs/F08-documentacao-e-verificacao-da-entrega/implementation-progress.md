@@ -123,3 +123,36 @@ não aparece em nenhum relatório.
 - `ruff check` e `ruff format --check` em `esteira tests scripts`: sem apontamentos. `uv lock --check`: ok.
 - `git grep` de `import nimbus`/`from nimbus` em `esteira tests scripts` e do nome do arquivo do diretório em `esteira scripts`: vazios. `git diff --exit-code 9acdff9 -- dados nimbus testes`: vazio.
 - `CLI-FLUXO-02`: com um processo escutando na 8100, o roteiro saiu com código 2, citou a porta 8100 e não criou relatório.
+
+## Fix-runner — ciclo 1 (CLI-FLUXO-01)
+
+- **Situação do item:** `CLI-FLUXO-01` ficou `BLOCKED` no
+  `eval-report-2026-12-16T16-22-08Z.md` porque a cota diária gratuita do
+  `gemini-3.8-flash` acabou no passo 8 (`429 RESOURCE_EXHAUSTED`, volta em
+  cerca de 15 h). Nenhum código resolve a cota; este ciclo não chamou esse
+  modelo. A repetição do roteiro fica para depois do reset da cota:
+  `uv run python scripts/fluxo_avaliador.py --modelo gemini-3.8-flash`.
+- **Correção da falha registrada acima:** `esteira/agente/retentativa.py`
+  (novo, puro) classifica a falha do extrator. Passageira = `5xx` do Gemini
+  (`ServerError` 500/502/503/504), `429` cuja dica `RetryInfo.retryDelay`
+  cabe no tempo restante, `TimeoutError` e `httpx.TimeoutException`/
+  `NetworkError`. No `google-adk` 2.16.1 a falha chega ao `extrair` como
+  `DynamicNodeFailError`, com o `google.genai.errors.ServerError`/`ClientError`
+  original em `.error` (o `429` vem como `_ResourceExhaustedError`, subclasse
+  de `ClientError`); o código classifica pelo `.code`.
+- `extrair` (`esteira/workflow/entendimento.py`): falha passageira espera o
+  backoff da `PoliticaModelo` (exponencial `2·2^(n−1)` s com teto de 30 s e
+  jitter entre metade e o valor cheio; ao menos a dica do `429`) e repete sem
+  gastar uma das `MAX_TENTATIVAS = 3`. Limite por rodada: 6 esperas e 120 s
+  no total; esgotado, a falha volta ao caminho comum. Erro definitivo, cota
+  diária (dica maior que o tempo restante), resposta vazia e JSON inválido
+  seguem como antes: contam como tentativa e repetem sem espera. A política
+  entra por `DependenciasEntendimento.politica_modelo` (padrão), com `dormir`
+  e `sortear` injetáveis para os testes.
+- Sem variável de ambiente nova: os limites são padrões da `PoliticaModelo`.
+- Testes: `tests/agente/test_retentativa.py` (classificação, dica, backoff,
+  jitter, limites) e cinco casos novos em `tests/workflow/test_entendimento.py`
+  com o `LlmFalso` lançando `ServerError 503` e `ClientError 429` e um
+  `dormir` falso (sem espera real).
+- README, "Limitações do ADK": item novo sobre a sobrecarga passageira do
+  Gemini e o contorno.

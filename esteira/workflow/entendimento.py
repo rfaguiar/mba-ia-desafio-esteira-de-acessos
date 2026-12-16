@@ -9,9 +9,10 @@ pela rota do `tipo` (`admissao` → provisionamento da F06; `desligamento` →
 revogação da F07). Todo resultado termina em `encerrar`, o único nó terminal.
 """
 
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from google.adk import Context, Event
@@ -23,9 +24,12 @@ from pydantic import ValidationError
 
 from esteira.agente import PedidoExtraido, montar_prompt
 from esteira.agente.extrator import CHAVE_CATALOGO
+from esteira.agente.retentativa import PoliticaModelo
 from esteira.auditoria import Etapa, GravadorTrilha
 from esteira.auditoria.plugin import resumir
 from esteira.diretorio import AoConsultar, Diretorio, DiretorioIndisponivel, conferir_pedido
+
+logger = logging.getLogger(__name__)
 
 MAX_TENTATIVAS = 3
 MOTIVO_DIRETORIO = "diretório indisponível"
@@ -46,6 +50,7 @@ class DependenciasEntendimento:
     gravador: GravadorTrilha
     abrir_diretorio: AbrirDiretorio
     extrator: LlmAgent
+    politica_modelo: PoliticaModelo = field(default_factory=PoliticaModelo)
 
 
 @dataclass(frozen=True)
@@ -132,31 +137,53 @@ def criar_nos(dependencias: DependenciasEntendimento) -> NosEntendimento:
         )
 
     async def extrair(ctx: Context, node_input: str) -> AsyncIterator[Event]:
-        """Chama o agente até `MAX_TENTATIVAS` vezes; vazio, JSON inválido ou erro repetem."""
+        """Chama o agente até `MAX_TENTATIVAS` falhas; vazio, JSON inválido ou erro repetem.
+
+        Falha passageira do Gemini (sobrecarga, cota por minuto, timeout) não
+        gasta tentativa: espera o backoff da `PoliticaModelo` e repete, dentro
+        do limite de esperas e de segundos da política.
+        """
+        politica = dependencias.politica_modelo
         rodada = int(ctx.state.get("rodada") or 1)
         ultimo_erro = ""
-        for tentativa in range(1, MAX_TENTATIVAS + 1):
+        chamadas = falhas = esperas = 0
+        esperado = 0.0
+        while falhas < MAX_TENTATIVAS:
+            chamadas += 1
             try:
                 saida = await ctx.run_node(
                     dependencias.extrator,
                     node_input=node_input,
-                    run_id=f"extracao-{rodada}-{tentativa}",
+                    run_id=f"extracao-{rodada}-{chamadas}",
                 )
             except Exception as erro:
                 # O ADK embrulha a falha do filho em `DynamicNodeFailError.error`.
                 causa = getattr(erro, "error", None) or erro.__cause__ or erro
                 ultimo_erro = f"{type(causa).__name__}: {causa}"
+                espera = politica.espera(causa, esperas + 1, esperado)
+                if espera is None:
+                    falhas += 1
+                    continue
+                esperas += 1
+                esperado += espera
+                logger.warning(
+                    "extrator falhou de passagem (%s); nova chamada em %.1f s",
+                    resumir(ultimo_erro, 200),
+                    espera,
+                )
+                await politica.dormir(espera)
                 continue
             try:
                 pedido = PedidoExtraido.model_validate(saida).model_dump()
             except ValidationError as erro:
                 ultimo_erro = "resposta vazia" if saida is None else f"ValidationError: {erro}"
+                falhas += 1
                 continue
             gravador.registrar(ctx.session.id, Etapa.PEDIDO_EXTRAIDO, {"rodada": rodada, **pedido})
             yield Event(output=pedido, route=ROTA_CONFERIR)
             return
         yield _falha(
-            f"modelo não devolveu um pedido válido após {MAX_TENTATIVAS} tentativas: "
+            f"modelo não devolveu um pedido válido após {chamadas} tentativas: "
             f"{resumir(ultimo_erro, 500)}"
         )
 

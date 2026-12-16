@@ -122,11 +122,11 @@
         "F07"
       ],
       "status": "implemented",
-      "cycles": 0,
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F08-documentacao-e-verificacao-da-entrega/eval-report-2026-12-16T16-22-08Z.md",
       "started_at": "2026-12-16T15:17:54Z",
-      "updated_at": "2026-12-16T16:20:06Z",
+      "updated_at": "2026-12-16T17:01:37Z",
       "completed_at": null
     }
   }

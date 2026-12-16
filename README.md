@@ -364,6 +364,19 @@ contorno adotado. Nenhuma garantia foi abandonada por causa delas.
   `DynamicNodeFailError`, com o erro original em `.error`. **Contorno:** o nó
   `extrair` captura a exceção e a conta como uma tentativa (até 3), gravando o
   motivo; esgotadas as tentativas, o pedido termina em `falhou` sem criar nada.
+- **Sobrecarga passageira do Gemini.** Em horário de pico o Gemini responde
+  `503 UNAVAILABLE` ("high demand"), e o ADK não repete a chamada por conta
+  própria (o `Gemini` só repete com `retry_options`, desligado por padrão).
+  Três chamadas seguidas sem espera caíam todas na mesma sobrecarga e o pedido
+  terminava em `falhou`. **Contorno:** o `extrair` classifica a falha
+  (`esteira/agente/retentativa.py`): `5xx`, `429` cuja dica `retryDelay` cabe
+  no tempo restante e timeout ou queda de conexão são passageiros; antes de
+  repetir, espera um backoff exponencial com jitter (2 s, 4 s, 8 s... teto de
+  30 s, ao menos a dica do `429`), sem gastar uma das 3 tentativas. O total é
+  limitado (6 esperas e 120 s por rodada), então o modelo nunca é chamado sem
+  fim. Cota diária esgotada (`429` com dica de horas) e qualquer outro erro
+  seguem o caminho comum, sem espera. Nada é criado antes da extração, então
+  esperar não afeta as garantias.
 - **Resposta vazia com `output_schema`.** Texto vazio do modelo vira saída `None`,
   sem exceção. **Contorno:** o `extrair` valida a saída com `PedidoExtraido` e
   trata `None` como tentativa falha, em vez de seguir com um pedido vazio.
