@@ -45,6 +45,11 @@ def agora_utc() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds")
 
 
+def agora_local() -> str:
+    """Horário atual em ISO-8601 no fuso local, com milissegundos e offset."""
+    return datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+
 def conectar(caminho: Path) -> sqlite3.Connection:
     """Conexão com espera de bloqueio, chaves estrangeiras e linhas acessíveis por nome."""
     conexao = sqlite3.connect(caminho, timeout=5.0)

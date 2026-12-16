@@ -1,17 +1,17 @@
-"""Trilha de auditoria mínima: etapas do pedido em ordem de inserção."""
+"""Trilha de auditoria: etapas do pedido em ordem de gravação, com horário local."""
 
 import json
 from pathlib import Path
 from typing import Any
 
-from esteira.persistencia.banco import agora_utc, transacao
+from esteira.persistencia.banco import agora_local, transacao
 
 
 def registrar_etapa(caminho: Path, pedido_id: str, etapa: str, detalhe: dict[str, Any]) -> None:
     with transacao(caminho) as conexao:
         conexao.execute(
             "INSERT INTO trilha (pedido_id, horario, etapa, detalhe) VALUES (?, ?, ?, ?)",
-            (pedido_id, agora_utc(), etapa, json.dumps(detalhe, ensure_ascii=False, default=str)),
+            (pedido_id, agora_local(), etapa, json.dumps(detalhe, ensure_ascii=False, default=str)),
         )
 
 

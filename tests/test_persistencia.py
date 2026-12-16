@@ -1,4 +1,6 @@
+import re
 import sqlite3
+from datetime import datetime
 
 import pytest
 
@@ -125,3 +127,17 @@ def test_situacao_fora_do_contrato_rejeitada(repositorio):
 
     with pytest.raises(sqlite3.IntegrityError):
         repositorio.atualizar("p1", situacao="xyz")
+
+
+HORARIO_COM_FUSO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$")
+
+
+def test_trilha_grava_horario_local_com_milissegundos(repositorio, caminho_banco):
+    repositorio.criar("p1", "texto")
+
+    registrar_etapa(caminho_banco, "p1", "a", {})
+
+    horario = listar_trilha(caminho_banco, "p1")[0]["horario"]
+    assert HORARIO_COM_FUSO.match(horario)
+    deslocamento = datetime.fromisoformat(horario).utcoffset()
+    assert deslocamento == datetime.now().astimezone().utcoffset()
