@@ -121,13 +121,13 @@
         "F06",
         "F07"
       ],
-      "status": "pending",
-      "cycles": 0,
+      "status": "done",
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-15T22:03:44Z",
-      "completed_at": null
+      "report_path": "docs/F08-documentacao-e-verificacao-da-entrega/eval-report-2026-12-16T18-13-30Z.md",
+      "started_at": "2026-12-16T15:17:54Z",
+      "updated_at": "2026-12-16T18:25:19Z",
+      "completed_at": "2026-12-16T18:25:19Z"
     }
   }
 }

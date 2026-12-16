@@ -26,37 +26,31 @@ jobs:
         run: uv sync --locked
 
       - name: Lint
-        run: uv run ruff check esteira tests
+        run: uv run ruff check esteira tests scripts
 
       - name: Formatação
-        run: uv run ruff format --check esteira tests
+        run: uv run ruff format --check esteira tests scripts
 
       - name: Testes da solução
         run: uv run pytest tests
 
       - name: Isolamento do nimbus
         run: |
-          if git grep -nE "^\s*(import nimbus|from nimbus)" -- esteira tests; then
+          if git grep -nE "^\s*(import nimbus|from nimbus)" -- esteira tests scripts; then
             echo "O pacote da solução não pode importar nimbus." >&2
             exit 1
           fi
 
       - name: Sem leitura do diretório
         run: |
-          if git grep -n "diretorio.json" -- esteira; then
+          if git grep -n "diretorio.json" -- esteira scripts; then
             echo "O diretório só pode ser consultado pelo MCP." >&2
             exit 1
           fi
 
       - name: Pastas protegidas intocadas
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="origin/${{ github.base_ref }}"
-          else
-            base="${{ github.event.before }}"
-          fi
-          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
-            echo "Sem commit base para comparar; checagem ignorada."
-            exit 0
-          fi
-          git diff --exit-code "$base" -- dados nimbus testes
+        # 9acdff9 é o primeiro commit do fork: o HEAD do repositório base devfullcycle/...
+        run: git diff --exit-code 9acdff9 -- dados nimbus testes
+
+      - name: Lock em sincronia
+        run: uv lock --check

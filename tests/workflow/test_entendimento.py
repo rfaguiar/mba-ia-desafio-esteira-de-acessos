@@ -4,9 +4,10 @@ import json
 
 import pytest
 from google.adk import Workflow
-from google.genai import types
+from google.genai import errors, types
 
 from esteira.agente import criar_extrator
+from esteira.agente.retentativa import PoliticaModelo
 from esteira.app import criar_runner
 from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.persistencia import RepositorioPedidos, preparar_banco
@@ -46,8 +47,10 @@ async def rodar_no(config_teste, gravador, diretorio_falso):
     """Roda um workflow `START → extrair` e devolve as saídas dos eventos."""
     runners = []
 
-    async def rodar(llm, texto="PROMPT"):
-        dependencias = DependenciasEntendimento(gravador, diretorio_falso, criar_extrator(llm))
+    async def rodar(llm, texto="PROMPT", politica=None):
+        dependencias = DependenciasEntendimento(
+            gravador, diretorio_falso, criar_extrator(llm), politica or PoliticaModelo()
+        )
         nos = criar_nos(dependencias)
         workflow = Workflow(name="esteira", edges=[("START", nos.extrair)])
         runner = criar_runner(config_teste, workflow)
@@ -122,6 +125,93 @@ async def test_modelo_invalido_tres_vezes_falha(rodar_no, llm_falso, gravador, d
     assert llm.chamadas == 3
     assert _etapas(gravador, "pedido_extraido") == []
     assert diretorio_falso.chamadas == []
+
+
+# --- extrair: espera antes de repetir quando o Gemini falha de passagem ---
+
+
+def _sobrecarga() -> errors.ServerError:
+    corpo = {"error": {"code": 503, "status": "UNAVAILABLE", "message": "high demand"}}
+    return errors.ServerError(503, corpo)
+
+
+def _cota(atraso: str) -> errors.ClientError:
+    info = {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": atraso}
+    corpo = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [info]}}
+    return errors.ClientError(429, corpo)
+
+
+class Relogio:
+    """`dormir` falso: anota as esperas sem dormir de verdade."""
+
+    def __init__(self):
+        self.esperas: list[float] = []
+
+    async def __call__(self, segundos: float) -> None:
+        self.esperas.append(segundos)
+
+
+def _politica(relogio, **kwargs) -> PoliticaModelo:
+    return PoliticaModelo(dormir=relogio, sortear=lambda: 1.0, **kwargs)
+
+
+async def test_sobrecarga_espera_e_nao_gasta_tentativa(rodar_no, llm_falso):
+    relogio = Relogio()
+    llm = llm_falso(_sobrecarga(), _sobrecarga(), _sobrecarga(), "", _json(CARLA))
+
+    saidas = await rodar_no(llm, politica=_politica(relogio, base_s=2.0))
+
+    assert saidas == [CARLA]
+    assert llm.chamadas == 5
+    assert relogio.esperas == [2.0, 4.0, 8.0]
+
+
+async def test_sobrecarga_persistente_falha_dentro_do_limite(rodar_no, llm_falso, gravador):
+    relogio = Relogio()
+    llm = llm_falso(*[_sobrecarga() for _ in range(5)])
+
+    saidas = await rodar_no(llm, politica=_politica(relogio, max_esperas=2))
+
+    assert saidas[0]["situacao"] == "falhou"
+    assert "503" in saidas[0]["motivo"]
+    assert llm.chamadas == 5
+    assert len(relogio.esperas) == 2
+    assert _etapas(gravador, "pedido_extraido") == []
+
+
+async def test_tempo_total_de_espera_e_limitado(rodar_no, llm_falso):
+    relogio = Relogio()
+    llm = llm_falso(*[_sobrecarga() for _ in range(6)])
+
+    saidas = await rodar_no(
+        llm, politica=_politica(relogio, base_s=8.0, teto_s=8.0, espera_total_s=20.0)
+    )
+
+    assert saidas[0]["situacao"] == "falhou"
+    assert relogio.esperas == [8.0, 8.0, 4.0]
+    assert sum(relogio.esperas) == 20.0
+
+
+async def test_cota_curta_espera_a_dica_do_gemini(rodar_no, llm_falso):
+    relogio = Relogio()
+    llm = llm_falso(_cota("12s"), _json(CARLA))
+
+    saidas = await rodar_no(llm, politica=_politica(relogio))
+
+    assert saidas == [CARLA]
+    assert relogio.esperas == [12.0]
+
+
+async def test_cota_diaria_nao_espera(rodar_no, llm_falso):
+    relogio = Relogio()
+    llm = llm_falso(_cota("54360s"), _cota("54360s"), _cota("54360s"))
+
+    saidas = await rodar_no(llm, politica=_politica(relogio))
+
+    assert saidas[0]["situacao"] == "falhou"
+    assert "após 3 tentativas" in saidas[0]["motivo"]
+    assert llm.chamadas == 3
+    assert relogio.esperas == []
 
 
 # --- grafo completo pelo ServicoPedidos ---
