@@ -3,6 +3,7 @@ from google.adk import Workflow
 from google.adk.events import RequestInput
 
 from esteira.app import criar_runner
+from esteira.auditoria import Etapa, GravadorTrilha
 from esteira.persistencia import RepositorioPedidos, listar_trilha, preparar_banco
 from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente, ServicoPedidos
 from esteira.workflow.grafo import MOTIVO_PROVISORIO, criar_app_adk, no_provisorio
@@ -46,7 +47,7 @@ async def montar_servico(config_teste):
         runner = criar_runner(config_teste, workflow)
         runners.append(runner)
         repositorio = RepositorioPedidos(config_teste.caminho_banco)
-        return ServicoPedidos(runner, repositorio, config_teste.caminho_banco)
+        return ServicoPedidos(runner, repositorio, GravadorTrilha(config_teste.caminho_banco))
 
     yield montar
     for runner in runners:
@@ -65,6 +66,34 @@ async def test_executor_marca_falhou_com_no_provisorio(montar_servico, config_te
     assert [item["etapa"] for item in trilha] == ["pedido_recebido", "pedido_falhou"]
     assert trilha[0]["detalhe"] == {"texto": "Admissão da Carla"}
     assert trilha[1]["detalhe"] == {"motivo": MOTIVO_PROVISORIO}
+
+
+async def test_executor_grava_pelo_gravador(montar_servico):
+    servico = montar_servico()
+    gravadas = []
+
+    class GravadorEspiao(GravadorTrilha):
+        def registrar(self, pedido_id, etapa, detalhe=None):
+            gravadas.append((pedido_id, etapa))
+            super().registrar(pedido_id, etapa, detalhe)
+
+    servico.gravador = GravadorEspiao(servico.gravador.caminho_banco)
+
+    await servico.executar_pedido("p1", "texto")
+
+    assert gravadas == [("p1", Etapa.PEDIDO_RECEBIDO), ("p1", Etapa.PEDIDO_FALHOU)]
+
+
+async def test_falha_na_trilha_nao_interrompe_o_pedido(montar_servico, tmp_path):
+    servico = montar_servico()
+    pasta = tmp_path / "pasta-no-lugar-do-banco"
+    pasta.mkdir()
+    servico.gravador = GravadorTrilha(pasta)
+
+    registro = await servico.executar_pedido("p1", "texto")
+
+    assert registro.situacao == "falhou"
+    assert registro.pedido_id == "p1"
 
 
 async def test_executor_cria_sessao_com_id_do_pedido(montar_servico):

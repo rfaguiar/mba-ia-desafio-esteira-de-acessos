@@ -5,19 +5,14 @@ vira `aguardando_resposta`; a saída final do workflow define a situação;
 qualquer exceção durante a execução vira `falhou`, com o motivo na trilha.
 """
 
-from pathlib import Path
 from typing import Any
 
 from google.adk import Runner
 from google.adk.events import Event
 from google.genai import types
 
-from esteira.persistencia import (
-    RegistroPedido,
-    RepositorioPedidos,
-    listar_trilha,
-    registrar_etapa,
-)
+from esteira.auditoria import Etapa, GravadorTrilha
+from esteira.persistencia import RegistroPedido, RepositorioPedidos
 
 USUARIO_RH = "rh"
 NOME_PAUSA = "adk_request_input"
@@ -50,14 +45,14 @@ def _pendencia_da_pausa(evento: Event) -> dict[str, Any] | None:
 
 
 class ServicoPedidos:
-    def __init__(self, runner: Runner, repositorio: RepositorioPedidos, caminho_banco: Path):
+    def __init__(self, runner: Runner, repositorio: RepositorioPedidos, gravador: GravadorTrilha):
         self.runner = runner
         self.repositorio = repositorio
-        self.caminho_banco = caminho_banco
+        self.gravador = gravador
 
     async def executar_pedido(self, pedido_id: str, texto: str) -> RegistroPedido:
         self.repositorio.criar(pedido_id, texto)
-        registrar_etapa(self.caminho_banco, pedido_id, "pedido_recebido", {"texto": texto})
+        self.gravador.registrar(pedido_id, Etapa.PEDIDO_RECEBIDO, {"texto": texto})
         try:
             await self.runner.session_service.create_session(
                 app_name=self.runner.app_name, user_id=USUARIO_RH, session_id=pedido_id
@@ -99,7 +94,7 @@ class ServicoPedidos:
             pedido=saida.get("pedido"),
             acessos=saida.get("acessos"),
         )
-        registrar_etapa(self.caminho_banco, pedido_id, "pedido_concluido", {})
+        self.gravador.registrar(pedido_id, Etapa.PEDIDO_CONCLUIDO)
         return self.consultar(pedido_id)
 
     def _falhar(
@@ -113,7 +108,7 @@ class ServicoPedidos:
             pedido=saida.get("pedido"),
             acessos=saida.get("acessos"),
         )
-        registrar_etapa(self.caminho_banco, pedido_id, "pedido_falhou", {"motivo": motivo})
+        self.gravador.registrar(pedido_id, Etapa.PEDIDO_FALHOU, {"motivo": motivo})
         return self.consultar(pedido_id)
 
     def consultar(self, pedido_id: str) -> RegistroPedido:
@@ -133,4 +128,4 @@ class ServicoPedidos:
 
     def trilha(self, pedido_id: str) -> list[dict[str, Any]]:
         self.consultar(pedido_id)
-        return listar_trilha(self.caminho_banco, pedido_id)
+        return self.gravador.listar(pedido_id)

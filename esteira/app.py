@@ -2,16 +2,18 @@
 
 import io
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
 from google.adk import Runner, Workflow
+from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.sessions import DatabaseSessionService
 
 from esteira.api.erros import registrar_handlers
 from esteira.api.rotas import router
+from esteira.auditoria import GravadorTrilha, PluginTrilha
 from esteira.config import Config, ConfigInvalida, carregar_config
 from esteira.persistencia import BancoIndisponivel, RepositorioPedidos, preparar_banco
 from esteira.workflow.executor import ServicoPedidos
@@ -26,10 +28,12 @@ def url_sessoes(config: Config) -> str:
     return f"sqlite+aiosqlite:///{config.caminho_banco.resolve().as_posix()}"
 
 
-def criar_runner(config: Config, workflow: Workflow | None = None) -> Runner:
+def criar_runner(
+    config: Config, workflow: Workflow | None = None, plugins: Sequence[BasePlugin] = ()
+) -> Runner:
     """Runner do `App` retomável com sessões ADK persistidas no banco da esteira."""
     return Runner(
-        app=criar_app_adk(workflow),
+        app=criar_app_adk(workflow, plugins),
         session_service=DatabaseSessionService(db_url=url_sessoes(config)),
     )
 
@@ -40,9 +44,10 @@ def criar_api(config: Config, workflow: Workflow | None = None) -> FastAPI:
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         preparar_banco(config.caminho_banco)
-        runner = criar_runner(config, workflow)
+        gravador = GravadorTrilha(config.caminho_banco)
+        runner = criar_runner(config, workflow, plugins=[PluginTrilha(gravador)])
         app.state.servico = ServicoPedidos(
-            runner, RepositorioPedidos(config.caminho_banco), config.caminho_banco
+            runner, RepositorioPedidos(config.caminho_banco), gravador
         )
         try:
             yield

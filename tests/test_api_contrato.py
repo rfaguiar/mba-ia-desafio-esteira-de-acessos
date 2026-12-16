@@ -1,3 +1,4 @@
+import re
 import sqlite3
 
 import pytest
@@ -12,6 +13,7 @@ from esteira.persistencia import RegistroPedido
 from esteira.workflow.executor import PedidoNaoEncontrado, PendenciaInexistente
 
 CINCO_CAMPOS = {"pedido_id", "situacao", "pendencia", "pedido", "acessos"}
+HORARIO_COM_FUSO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$")
 
 
 # --- schemas e mapeamento de erros ---
@@ -173,6 +175,11 @@ def test_trilha_lista_etapas(cliente):
     assert [item["horario"] for item in trilha] == sorted(item["horario"] for item in trilha)
     assert trilha[-1]["etapa"] == "pedido_falhou"
     assert trilha[-1]["detalhe"]["motivo"]
+    assert all(HORARIO_COM_FUSO.match(item["horario"]) for item in trilha)
+    etapas = [item["etapa"] for item in trilha]
+    no_executado = etapas.index("no_executado")
+    assert no_executado > 0
+    assert "no_provisorio" in trilha[no_executado]["detalhe"]["no"]
 
 
 def test_responder_sem_pendencia_409(cliente):
