@@ -53,13 +53,13 @@
       "dependencies": [
         "F01"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F04-trilha-de-auditoria/eval-report-2026-12-16T10-59-28Z.md",
       "started_at": "2026-12-16T10:51:08Z",
-      "updated_at": "2026-12-16T10:58:07Z",
-      "completed_at": null
+      "updated_at": "2026-12-16T11:02:20Z",
+      "completed_at": "2026-12-16T11:02:20Z"
     },
     "F05": {
       "name": "Agente extrator e conferência no diretório",
