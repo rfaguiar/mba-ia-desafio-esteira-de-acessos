@@ -58,3 +58,13 @@ Branch: `feature/F01-fundacao-da-api-e-do-runtime-adk`. ADK instalado: `google-a
 - O Ctrl+C sem traceback (CLI-SUBIR-01) não foi exercitado: o processo foi encerrado à força pelo PID, porque não dá para mandar SIGINT a um processo em segundo plano neste ambiente.
 - O `.env` real da raiz, com `GOOGLE_API_KEY` e `MODELO_AGENTE`, precisa ser criado por quem roda. Ele não é versionado, e o `.env.example` lista as variáveis.
 - E2E-SUBIR-01 e E2E-SUBIR-02 dependem de `nimbus-sistemas` e `nimbus-diretorio` no ar. O processamento provisório não chama os sistemas.
+
+## Situação final
+
+- Avaliação: clean (22/22 itens, 9/9 ACs), em `eval-report-2026-12-15T22-32-17Z.md`.
+- As pendências acima foram resolvidas na avaliação:
+  - o Ctrl+C sem traceback (CLI-SUBIR-01) foi exercitado com interrupção real de console (`CTRL_BREAK_EVENT`), e a API encerrou sem traceback;
+  - os itens E2E rodaram com `nimbus-sistemas` e `nimbus-diretorio` no ar.
+- PR: [#3](https://github.com/rfaguiar/mba-ia-desafio-esteira-de-acessos/pull/3), com merge na `main` do fork (commit `3d86f98`).
+- `docs/prd_progress.json`: `done`.
+- Critérios de aceite da feature marcados na seção 9 do `docs/PRD.md`.
