@@ -538,12 +538,12 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [x] Desligamento de uma pessoa que não existe no diretório gera pendência `dado_faltante` e nenhuma chamada de remoção.
 
 ### F08. Documentação e verificação da entrega
-- [ ] **[DESAFIO]** Os comandos do README sobem a API em `http://localhost:8000` com os serviços da Nimbus no ar (passo 1).
-- [ ] **[DESAFIO]** As pastas `dados/`, `nimbus/` e `testes/` estão idênticas às do repositório base (passo 12).
-- [ ] **[DESAFIO]** Todas as rotas seguem o contrato: caminhos, campos, formatos e códigos de status (passos 2 a 11).
-- [ ] **[DESAFIO]** O README tem as seções Arquitetura, Garantias e Como rodar, e a seção Garantias aponta arquivos e trechos que existem no repositório (passo 12).
-- [ ] Depois de `POST /admin/reset`, `GET /admin/estado?email=marcos.vieira@nimbus.dev` traz os acessos iniciais do Marcos (passo 1).
-- [ ] Os passos de 1 a 12 do fluxo do avaliador, executados em sequência num clone limpo, passam todos.
+- [x] **[DESAFIO]** Os comandos do README sobem a API em `http://localhost:8000` com os serviços da Nimbus no ar (passo 1).
+- [x] **[DESAFIO]** As pastas `dados/`, `nimbus/` e `testes/` estão idênticas às do repositório base (passo 12).
+- [x] **[DESAFIO]** Todas as rotas seguem o contrato: caminhos, campos, formatos e códigos de status (passos 2 a 11).
+- [x] **[DESAFIO]** O README tem as seções Arquitetura, Garantias e Como rodar, e a seção Garantias aponta arquivos e trechos que existem no repositório (passo 12).
+- [x] Depois de `POST /admin/reset`, `GET /admin/estado?email=marcos.vieira@nimbus.dev` traz os acessos iniciais do Marcos (passo 1).
+- [x] Os passos de 1 a 12 do fluxo do avaliador, executados em sequência num clone limpo, passam todos.
 
 ### Cross-Feature Integration
 - [ ] A configuração da F01 é a usada pelos clientes da F03 e pelo agente da F05: alterar `NIMBUS_SISTEMAS_URL`, `NIMBUS_DIRETORIO_URL` ou `MODELO_AGENTE` no `.env` muda o destino das chamadas e o modelo, sem alterar código.
@@ -558,4 +558,4 @@ Os itens marcados com **[DESAFIO]** reproduzem literalmente os critérios de ace
 - [ ] Cada tentativa registrada pelos clientes da F03 na admissão (F06) e no desligamento (F07) aparece na trilha (F04) como `chamada_sistema`, com status e decisão.
 - [x] A união de times e canais da F02 é a lista revogada pela F07: o registro do desligamento contém `DELETE` para cada time e canal da união.
 - [x] O e-mail confirmado pela F05 via `consultar_colaborador` é o único e-mail usado nas chamadas de remoção da F07.
-- [ ] A seção Garantias do README (F08) referencia arquivos e funções que existem na F06 e na F07.
+- [x] A seção Garantias do README (F08) referencia arquivos e funções que existem na F06 e na F07.

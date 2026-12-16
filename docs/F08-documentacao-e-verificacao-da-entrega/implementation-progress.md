@@ -156,3 +156,17 @@ não aparece em nenhum relatório.
   `dormir` falso (sem espera real).
 - README, "Limitações do ADK": item novo sobre a sobrecarga passageira do
   Gemini e o contorno.
+
+## Encerramento
+
+- **Avaliação final:** [`eval-report-2026-12-16T18-13-30Z.md`](eval-report-2026-12-16T18-13-30Z.md)
+  `clean`: 23/23 itens, 10/10 gates e 7/7 critérios verificados.
+- **Execução registrada:** depois de trocar a `GOOGLE_API_KEY`, o roteiro com
+  `--modelo gemini-3.8-flash` passou os 12 passos em cerca de 6 min no SHA
+  `50cf7c4`, já com o backoff do ciclo 1:
+  [`verificacao-2026-12-16T18-14-04Z.md`](verificacao-2026-12-16T18-14-04Z.md).
+- **Integração:** PR #14 com merge na `main` do fork. A F08 está `done` no
+  `docs/prd_progress.json`, e os critérios da F08 estão marcados no `docs/PRD.md`.
+- **Pendente fora da F08:** nove critérios de *Cross-Feature Integration* do PRD
+  continuam desmarcados. Nenhum eval-report os registra como verificados, embora
+  o roteiro 12/12 exercite boa parte deles.
