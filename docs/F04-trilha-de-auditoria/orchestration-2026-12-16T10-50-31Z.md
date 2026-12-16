@@ -7,7 +7,7 @@
 **Branch:** `feature/F04-trilha-de-auditoria`
 **Started at:** `2026-12-16T10-50-31Z`
 **Retry budget:** `3`
-**Status:** `running`
+**Status:** `success`
 
 **Overrides applied (orchestrator-level):**
 - `max 3 retries` — retry budget = 3
@@ -27,6 +27,7 @@
 |---|---|---|---|---|
 | 0 | implement-feature | `success` | phases `6/6` committed (6 commits) | — |
 | 0 | evaluator | `clean` | `P=10 F=0 B=0 M=0 S=0` (of `10`) · ACs `✓5 ✗0 ⊘0` | `eval-report-2026-12-16T10-59-28Z.md` |
+| 1 | evaluator (pós-merge) | `clean` | `P=10 F=0 B=0 M=0 S=0` (of `10`) · ACs `✓5 ✗0 ⊘0` · merge de `origin/main` (F03) | `eval-report-2026-12-16T11-03-32Z.md` |
 
 ---
 
@@ -51,3 +52,48 @@
 - Blocked item IDs: `none`
 - Manual item IDs: `none`
 - Abort reason (if any): `none`
+
+### Pós-merge — evaluator (passo 7.4)
+
+**evaluator**
+
+- Status: `clean`
+- Eval-report: `docs/F04-trilha-de-auditoria/eval-report-2026-12-16T11-03-32Z.md`
+- Items: `P=10 F=0 B=0 M=0 S=0` of `10`
+- Contexto: merge limpo de `origin/main` (com a F03 integrada pelo PR #5); 175 testes da solução passando após a merge
+- Circuit-breaker status: `not tripped`
+
+---
+
+## Final Verdict
+
+**Status:** `success`
+
+**Completed at:** `2026-12-16T11:07:00Z`
+
+**Total cycles:** `1` (1 implement-feature + `0` fix-runner)
+
+**Total commits across cycles:** `6` (`6` from implement-feature phases + `0` fix commits)
+
+**All eval-reports produced:**
+
+1. `docs/F04-trilha-de-auditoria/eval-report-2026-12-16T10-59-28Z.md`
+2. `docs/F04-trilha-de-auditoria/eval-report-2026-12-16T11-03-32Z.md` (pós-merge)
+
+**Items still failing or blocked at end of run:**
+
+*(none)*
+
+**Items still MANUAL at end of run:**
+
+*(none)*
+
+**Termination reason (one paragraph):**
+
+Evaluator clean no ciclo 0 (10/10 itens, 5/5 ACs) e de novo depois da merge de `origin/main`. O reinício do E2E usou parada graciosa (`CTRL_BREAK_EVENT`). Gates conferidos pelo orquestrador antes do PR.
+
+---
+
+## Soft-fails (run-level)
+
+*(none)*
